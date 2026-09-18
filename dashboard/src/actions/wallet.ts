@@ -21,8 +21,10 @@ export function useGetWallet(id: string) {
   );
 }
 
-export function useListWallets() {
-  const result = useSWR(endpointKeys.wallets.list, () => listWallets<true>());
+export function useListWallets(enabled = true) {
+  const result = useSWR(enabled ? endpointKeys.wallets.list : null, () =>
+    listWallets<true>({ throwOnError: true })
+  );
 
   return useMemo(
     () => ({

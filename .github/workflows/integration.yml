@@ -59,6 +59,36 @@ jobs:
           make itest-logs \
             ITEST_PROJECT=swissknife-itest-${{ matrix.database }}-${{ matrix.provider }} || true
 
+      - name: Set up Node.js for Developers acceptance
+        if: matrix.database == 'sqlite' && matrix.provider == 'lnd_grpc'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
+
+      - name: Run Developers dashboard against the real API
+        if: matrix.database == 'sqlite' && matrix.provider == 'lnd_grpc'
+        env:
+          RUN_MODE: itest
+          SWISSKNIFE_AUTH_PROVIDER: oauth2
+          SWISSKNIFE_OAUTH2__DOMAIN: http://127.0.0.1:8090/default
+          SWISSKNIFE_OAUTH2__AUDIENCE: https://swissknife.itest/api
+          SWISSKNIFE_LN_PROVIDER: lnd_grpc
+          SWISSKNIFE_WEB__ADDR: 127.0.0.1:21993
+          SWISSKNIFE_HOST: http://127.0.0.1:21993
+          SWISSKNIFE_DATABASE__URL: sqlite://${{ runner.temp }}/dashboard-webhooks.db?mode=rwc
+          SWISSKNIFE_ITEST_COMPOSE_PROJECT: swissknife-itest-sqlite-lnd_grpc
+        run: |
+          target/debug/swissknife > "$RUNNER_TEMP/dashboard-backend.log" 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:21993/v1/system/setup > /dev/null
+          corepack enable
+          cd dashboard
+          yarn install --immutable
+          yarn playwright install --with-deps chromium
+          yarn test:e2e:webhooks
+
       - name: Upload integration artifacts
         if: always()
         uses: actions/upload-artifact@v7.0.2

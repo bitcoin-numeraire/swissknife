@@ -22,6 +22,7 @@ import { paths } from 'src/routes/paths';
 
 import { fDate } from 'src/utils/format-time';
 import { shouldFail } from 'src/utils/errors';
+import { compactId } from 'src/utils/format-string';
 
 import { useTranslate } from 'src/locales';
 import { Permission } from 'src/lib/swissknife';
@@ -69,10 +70,6 @@ export function accountMatchesSearch(account: Account, wallets: Wallet[], query:
 
 function accountName(account: Account) {
   return account.display_name || account.identity?.subject || account.id;
-}
-
-function compactId(id: string) {
-  return id.length > 20 ? `${id.slice(0, 8)}...${id.slice(-6)}` : id;
 }
 
 function sortAccounts(accounts: Account[], sort: AccountSort) {

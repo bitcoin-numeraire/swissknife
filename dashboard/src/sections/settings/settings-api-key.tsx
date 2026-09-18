@@ -1,4 +1,3 @@
-import { mutate } from 'swr';
 import { useCallback } from 'react';
 import { useBoolean, usePopover } from 'minimal-shared/hooks';
 
@@ -14,7 +13,7 @@ import { fFromNow } from 'src/utils/format-time';
 import { handleActionError } from 'src/utils/errors';
 
 import { useTranslate } from 'src/locales';
-import { endpointKeys } from 'src/actions/keys';
+import { refreshApiKeys } from 'src/actions/api-key';
 import {
   type ApiKey,
   revokeAccountApiKey,
@@ -89,7 +88,7 @@ export function SettingsApiKey({ apiKeys }: Props) {
         open={newApiKey.value}
         onClose={newApiKey.onFalse}
         onSuccess={() => {
-          mutate(endpointKeys.account.apiKeys.list);
+          void refreshApiKeys();
         }}
       />
     </Card>
@@ -117,7 +116,7 @@ function CollapsibleTableRow({ row }: CollapsibleTableRowProps) {
       await revokeAccountApiKey({ path: { id: row.id } });
 
       toast.success(t('settings_api_key.revoke_success'));
-      mutate(endpointKeys.account.apiKeys.list);
+      void refreshApiKeys();
     } catch (error) {
       handleActionError(error);
     } finally {
@@ -135,6 +134,7 @@ function CollapsibleTableRow({ row }: CollapsibleTableRowProps) {
               size="small"
               color={collapsible.value ? 'inherit' : 'default'}
               onClick={collapsible.onToggle}
+              aria-label={t('api_key_list.scopes')}
             >
               <Iconify
                 icon={
@@ -154,7 +154,11 @@ function CollapsibleTableRow({ row }: CollapsibleTableRowProps) {
         <TableCell>{fFromNow(row.created_at)}</TableCell>
         <TableCell>{row.expires_at ? fFromNow(row.expires_at) : t('api_key_list.never')}</TableCell>
         <TableCell>
-          <IconButton color={popover.open ? 'inherit' : 'default'} onClick={popover.onOpen}>
+          <IconButton
+            aria-label={t('developers.actions')}
+            color={popover.open ? 'inherit' : 'default'}
+            onClick={popover.onOpen}
+          >
             <Iconify icon="eva:more-vertical-fill" />
           </IconButton>
         </TableCell>

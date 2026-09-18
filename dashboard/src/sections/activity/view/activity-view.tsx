@@ -38,6 +38,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { paths } from 'src/routes/paths';
 import { useRouter, useSearchParams } from 'src/routes/hooks';
 
+import { compactId } from 'src/utils/format-string';
 import { composeBip21 } from 'src/utils/bitcoin-request';
 import { shouldFail, handleActionError } from 'src/utils/errors';
 import { fDate, fTime, fIsAfter, fIsBetween } from 'src/utils/format-time';
@@ -116,10 +117,6 @@ type ActivityRow = ITransaction & {
 };
 
 const fallbackFiatPrices: IFiatPrices = { USD: 0, EUR: 0, CHF: 0 };
-
-function compactId(id: string) {
-  return id.length > 20 ? `${id.slice(0, 8)}...${id.slice(-6)}` : id;
-}
 
 type ActivityTab = {
   title: string;

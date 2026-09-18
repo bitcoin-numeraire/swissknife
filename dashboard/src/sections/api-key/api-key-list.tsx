@@ -3,12 +3,11 @@
 import type { IApiKeyTableFilters } from 'src/types/apikey';
 import type { ApiKey, ListApiKeysResponse } from 'src/lib/swissknife';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useBoolean, useSetState } from 'minimal-shared/hooks';
 
 import Card from '@mui/material/Card';
 import Table from '@mui/material/Table';
-import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Tooltip from '@mui/material/Tooltip';
 import TableBody from '@mui/material/TableBody';
@@ -19,6 +18,7 @@ import { handleActionError } from 'src/utils/errors';
 import { fIsAfter, fIsBetween } from 'src/utils/format-time';
 
 import { useTranslate } from 'src/locales';
+import { refreshApiKeys } from 'src/actions/api-key';
 import { revokeApiKey, revokeApiKeys } from 'src/lib/swissknife';
 
 import { toast } from 'src/components/snackbar';
@@ -45,17 +45,16 @@ import { ApiKeyTableFiltersResult } from './api-key-table-filters-result';
 type Props = {
   data: ListApiKeysResponse;
   tableHead: TableHeadProps[];
+  canWrite: boolean;
 };
 
 type TableHeadProps = { id: string; label?: string };
 
-export function ApiKeyList({ data: wallets, tableHead }: Props) {
+export function ApiKeyList({ data: tableData, tableHead, canWrite }: Props) {
   const { t } = useTranslate();
   const table = useTable({ defaultOrderBy: 'created_at', defaultRowsPerPage: 25 });
   const confirm = useBoolean();
   const isDeleting = useBoolean();
-
-  const [tableData, setTableData] = useState(wallets);
 
   const filters = useSetState<IApiKeyTableFilters>({
     name: '',
@@ -67,7 +66,17 @@ export function ApiKeyList({ data: wallets, tableHead }: Props) {
 
   const dataFiltered = applyFilter({
     inputData: tableData,
-    comparator: getComparator(table.order, table.orderBy),
+    comparator: (a, b) => {
+      const value = (key: ApiKey) => {
+        const field = key[table.orderBy as keyof ApiKey];
+        return field instanceof Date
+          ? field.getTime()
+          : Array.isArray(field)
+            ? field.length
+            : (field ?? '');
+      };
+      return getComparator(table.order, 'value')({ value: value(a) }, { value: value(b) });
+    },
     filters: filters.state,
     dateError,
   });
@@ -78,94 +87,86 @@ export function ApiKeyList({ data: wallets, tableHead }: Props) {
   );
   const denseHeight = table.dense ? 56 : 56 + 20;
   const canReset = !!filters.state.name || (!!filters.state.startDate && !!filters.state.endDate);
-  const notFound = (!dataFiltered.length && canReset) || !dataFiltered.length;
+  const notFound = !dataFiltered.length;
 
-  useEffect(() => {
-    setTableData(wallets);
-  }, [wallets]);
+  const resetFiltersPage = () => {
+    table.setSelected([]);
+    table.onResetPage();
+  };
+
+  const filteredIds = new Set(dataFiltered.map((key) => key.id));
+  const selected = table.selected.filter((id) => filteredIds.has(id));
 
   const handleDeleteRow = useCallback(
     async (id: string) => {
-      const deleteRow = tableData.filter((row) => row.id !== id);
+      if (!canWrite) return;
 
       try {
-        await revokeApiKey({ path: { id } });
+        await revokeApiKey<true>({ throwOnError: true, path: { id } });
 
         toast.success(t('api_key_list.delete_success'));
-        setTableData(deleteRow);
+        void refreshApiKeys();
         table.onUpdatePageDeleteRow(dataInPage.length);
       } catch (error) {
         handleActionError(error);
       }
     },
-    [dataInPage.length, table, tableData, t]
+    [canWrite, dataInPage.length, table, t]
   );
 
   const handleDeleteRows = useCallback(async () => {
-    const deleteRows = tableData.filter((row) => !table.selected.includes(row.id));
+    if (!canWrite || !selected.length) return;
 
     try {
-      const { data } = await revokeApiKeys({ query: { ids: table.selected } });
+      const { data } = await revokeApiKeys<true>({ throwOnError: true, query: { ids: selected } });
 
       toast.success(t('api_key_list.delete_multiple_success', { count: data }));
-      setTableData(deleteRows);
+      void refreshApiKeys();
       table.onUpdatePageDeleteRows(dataInPage.length, dataFiltered.length);
     } catch (error) {
       handleActionError(error);
     }
-  }, [dataFiltered.length, dataInPage.length, table, tableData, t]);
+  }, [canWrite, dataFiltered.length, dataInPage.length, selected, table, t]);
 
   return (
     <>
       <Card>
         <ApiKeyTableToolbar
           filters={filters}
-          onResetPage={table.onResetPage}
+          onResetPage={resetFiltersPage}
           dateError={dateError}
         />
 
         {canReset && (
           <ApiKeyTableFiltersResult
             filters={filters}
-            onResetPage={table.onResetPage}
+            onResetPage={resetFiltersPage}
             totalResults={dataFiltered.length}
             sx={{ p: 2.5, pt: 0 }}
           />
         )}
 
         <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
-          <TableSelectedAction
-            dense={table.dense}
-            numSelected={table.selected.length}
-            rowCount={dataFiltered.length}
-            onSelectAllRows={(checked) => {
-              table.onSelectAllRows(
-                checked,
-                dataFiltered.map((row) => row.id)
-              );
-            }}
-            action={
-              <Stack direction="row">
-                <Tooltip title={t('download')}>
-                  <IconButton color="primary" onClick={() => toast.info(t('coming_soon'))}>
-                    <Iconify icon="eva:download-outline" />
-                  </IconButton>
-                </Tooltip>
-
-                <Tooltip title={t('print')}>
-                  <IconButton color="primary" onClick={() => toast.info(t('coming_soon'))}>
-                    <Iconify icon="solar:printer-minimalistic-bold" />
-                  </IconButton>
-                </Tooltip>
-
+          {canWrite && (
+            <TableSelectedAction
+              dense={table.dense}
+              numSelected={selected.length}
+              rowCount={dataFiltered.length}
+              onSelectAllRows={(checked) => {
+                table.onSelectAllRows(
+                  checked,
+                  dataFiltered.map((row) => row.id)
+                );
+              }}
+              action={
                 <Tooltip title={t('delete')}>
                   <IconButton color="primary" onClick={confirm.onTrue}>
                     <Iconify icon="solar:trash-bin-trash-bold" />
                   </IconButton>
                 </Tooltip>
-              </Stack>
-            }
-          />
+              }
+            />
+          )}
 
           <Scrollbar>
             <Table size={table.dense ? 'small' : 'medium'} sx={{ minWidth: 800 }}>
@@ -174,31 +175,30 @@ export function ApiKeyList({ data: wallets, tableHead }: Props) {
                 orderBy={table.orderBy}
                 headCells={tableHead}
                 rowCount={dataFiltered.length}
-                numSelected={table.selected.length}
+                numSelected={selected.length}
                 onSort={table.onSort}
-                onSelectAllRows={(checked) =>
-                  table.onSelectAllRows(
-                    checked,
-                    dataFiltered.map((row) => row.id)
-                  )
+                onSelectAllRows={
+                  canWrite
+                    ? (checked) =>
+                        table.onSelectAllRows(
+                          checked,
+                          dataFiltered.map((row) => row.id)
+                        )
+                    : undefined
                 }
               />
 
               <TableBody>
-                {dataFiltered
-                  .slice(
-                    table.page * table.rowsPerPage,
-                    table.page * table.rowsPerPage + table.rowsPerPage
-                  )
-                  .map((row) => (
-                    <ApiKeyTableRow
-                      key={row.id}
-                      row={row}
-                      selected={table.selected.includes(row.id)}
-                      onSelectRow={() => table.onSelectRow(row.id)}
-                      onDeleteRow={() => handleDeleteRow(row.id)}
-                    />
-                  ))}
+                {dataInPage.map((row) => (
+                  <ApiKeyTableRow
+                    key={row.id}
+                    row={row}
+                    canWrite={canWrite}
+                    selected={table.selected.includes(row.id)}
+                    onSelectRow={() => table.onSelectRow(row.id)}
+                    onDeleteRow={() => handleDeleteRow(row.id)}
+                  />
+                ))}
 
                 <TableEmptyRows
                   height={denseHeight}
@@ -226,7 +226,7 @@ export function ApiKeyList({ data: wallets, tableHead }: Props) {
         open={confirm.value}
         onClose={confirm.onFalse}
         title={t('confirm_delete_title')}
-        content={t('confirm_delete_content', { count: table.selected.length })}
+        content={t('confirm_delete_content', { count: selected.length })}
         action={
           <Button
             variant="contained"
@@ -256,7 +256,7 @@ function applyFilter({
   dateError,
 }: {
   inputData: ApiKey[];
-  comparator: (a: any, b: any) => number;
+  comparator: (a: ApiKey, b: ApiKey) => number;
   filters: IApiKeyTableFilters;
   dateError: boolean;
 }) {
@@ -283,7 +283,7 @@ function applyFilter({
 
   if (!dateError) {
     if (startDate && endDate) {
-      inputData = inputData.filter((wallet) => fIsBetween(wallet.created_at, startDate, endDate));
+      inputData = inputData.filter((key) => fIsBetween(key.created_at, startDate, endDate));
     }
   }
 
