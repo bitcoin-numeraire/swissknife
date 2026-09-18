@@ -5,20 +5,17 @@ use std::{
 };
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use futures_util::{stream, StreamExt};
 use hmac::{Hmac, KeyInit, Mac};
 use reqwest::{redirect::Policy, StatusCode, Url};
-use serde::Serialize;
-use serde_json::Value;
 use sha2::Sha256;
 use tokio::{sync::watch, task::JoinHandle};
 use tracing::{debug, error};
-use uuid::Uuid;
 
 use crate::{
     application::composition::AppServices,
-    domains::event::{ClaimedWebhookDelivery, ClientEventType, WebhookDeliveryFailure},
+    domains::event::{ClaimedWebhookDelivery, WebhookDeliveryFailure},
 };
 
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
@@ -81,17 +78,6 @@ impl WebhookWorker {
     }
 }
 
-#[derive(Serialize)]
-struct WebhookEnvelope<'a> {
-    id: &'a str,
-    #[serde(rename = "type")]
-    event_type: ClientEventType,
-    wallet_id: Uuid,
-    resource_id: Uuid,
-    created_at: DateTime<Utc>,
-    data: &'a Value,
-}
-
 async fn send_delivery(delivery: &ClaimedWebhookDelivery) -> Result<StatusCode, WebhookDeliveryFailure> {
     tokio::time::timeout(REQUEST_TIMEOUT, send_delivery_request(delivery))
         .await
@@ -129,15 +115,7 @@ fn signed_payload(
     delivery: &ClaimedWebhookDelivery,
     timestamp: i64,
 ) -> Result<(Vec<u8>, String), WebhookDeliveryFailure> {
-    let body = serde_json::to_vec(&WebhookEnvelope {
-        id: &delivery.event.id,
-        event_type: delivery.event.event_type,
-        wallet_id: delivery.event.wallet_id,
-        resource_id: delivery.event.resource_id,
-        created_at: delivery.event.created_at,
-        data: &delivery.event.data,
-    })
-    .map_err(|error| WebhookDeliveryFailure {
+    let body = serde_json::to_vec(&delivery.event).map_err(|error| WebhookDeliveryFailure {
         status: None,
         message: format!("Failed to serialize webhook body: {error}"),
         permanent: true,
@@ -311,11 +289,13 @@ fn is_retryable_status(status: StatusCode) -> bool {
 #[cfg(test)]
 mod tests {
     #[cfg(feature = "itest")]
-    use crate::domains::event::ClientEvent;
+    use crate::domains::event::{ClientEvent, ClientEventType};
     #[cfg(feature = "itest")]
     use chrono::TimeZone;
     #[cfg(feature = "itest")]
-    use serde_json::json;
+    use serde_json::{json, Value};
+    #[cfg(feature = "itest")]
+    use uuid::Uuid;
     #[cfg(feature = "itest")]
     use wiremock::{
         matchers::{method, path},
@@ -336,7 +316,8 @@ mod tests {
                 resource_id: Uuid::parse_str("dddddddd-dddd-4ddd-8ddd-dddddddddddd").unwrap(),
                 data: json!({"status": "Settled"}),
                 created_at: Utc.timestamp_opt(1_700_000_000, 0).unwrap(),
-            },
+            }
+            .into(),
             url: "https://hooks.example.com/swissknife".to_string(),
             signing_secret: URL_SAFE_NO_PAD.encode(b"test secret"),
             attempt_count: 0,
