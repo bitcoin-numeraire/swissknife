@@ -18,6 +18,11 @@ pub trait WalletRepository: Send + Sync {
     async fn find_many(&self, filter: WalletFilter) -> Result<Vec<Wallet>, DatabaseError>;
     async fn find_many_overview(&self) -> Result<Vec<WalletOverview>, DatabaseError>;
     async fn upsert(&self, account_id: Uuid, asset_id: Uuid) -> Result<Wallet, DatabaseError>;
+    async fn transaction_displays(
+        &self,
+        ids: &[Uuid],
+        include_account: bool,
+    ) -> Result<Vec<swissknife_types::TransactionWalletDisplay>, DatabaseError>;
     async fn get_balance(&self, id: Uuid) -> Result<Balance, DatabaseError>;
     /// Credit available balance for incoming funds.
     async fn credit(&self, id: Uuid, amount_msat: u64) -> Result<(), DatabaseError>;

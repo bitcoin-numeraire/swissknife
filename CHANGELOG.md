@@ -10,6 +10,7 @@ release notes when a tag is published.
 
 ### Added
 
+- Administrative transaction lists include wallet labels and asset details according to the reader’s permissions.
 - Developers dashboard with personal and administrative API-key and webhook
   management, one-time signing secrets, delivery diagnostics, signed test events,
   and bounded manual redelivery

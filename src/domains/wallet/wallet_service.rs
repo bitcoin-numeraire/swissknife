@@ -104,6 +104,14 @@ impl WalletUseCases for WalletService {
         Ok(overviews)
     }
 
+    async fn transaction_displays(
+        &self,
+        ids: &[Uuid],
+        include_account: bool,
+    ) -> Result<Vec<swissknife_types::TransactionWalletDisplay>, ApplicationError> {
+        Ok(self.store.wallet.transaction_displays(ids, include_account).await?)
+    }
+
     async fn get_balance(&self, id: Uuid) -> Result<Balance, ApplicationError> {
         trace!(%id, "Fetching balance");
 

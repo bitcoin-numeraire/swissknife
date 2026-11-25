@@ -17,6 +17,7 @@ mod me;
 mod oauth2;
 mod payments;
 mod system;
+mod transaction_summaries;
 mod wallets;
 mod webhooks;
 mod well_known;
