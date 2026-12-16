@@ -13,9 +13,10 @@ import { Iconify } from 'src/components/iconify';
 type Props = {
   value?: string;
   title?: string;
+  size?: 'small' | 'medium';
 };
 
-export default function CopyButton({ value, title }: Props) {
+export default function CopyButton({ value, title, size }: Props) {
   const { t } = useTranslate();
   const { copy } = useCopyToClipboard();
 
@@ -31,8 +32,8 @@ export default function CopyButton({ value, title }: Props) {
 
   return (
     <Tooltip title={title}>
-      <IconButton onClick={() => onCopy(value)}>
-        <Iconify icon="eva:copy-fill" />
+      <IconButton size={size} onClick={() => onCopy(value)}>
+        <Iconify icon="eva:copy-fill" width={size === 'small' ? 16 : 20} />
       </IconButton>
     </Tooltip>
   );

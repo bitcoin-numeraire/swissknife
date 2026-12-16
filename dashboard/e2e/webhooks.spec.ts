@@ -62,7 +62,12 @@ async function createWebhook(page: Page, destination: string, walletName?: strin
 }
 
 async function confirmAction(page: Page, button: string, title: string) {
-  await page.getByRole('button', { name: button, exact: true }).click();
+  if (button === 'Send test event') {
+    await page.getByRole('button', { name: button, exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: button, exact: true }).click();
+  }
   const dialog = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
@@ -203,7 +208,7 @@ test('read-only admin can inspect another account but has no mutation controls',
   }
   await page.goto(`/developers?tab=webhooks&scope=admin&id=${webhook.id}`);
   await expect(page.getByText(webhook.url, { exact: true })).toBeVisible();
-  for (const action of ['Edit webhook', 'Send test event', 'Rotate secret', 'Delete'])
+  for (const action of ['Edit webhook', 'Send test event', 'Actions'])
     await expect(page.getByRole('button', { name: action, exact: true })).toHaveCount(0);
   await page.goto(`/developers?tab=webhooks&id=${webhook.id}&wallet_id=${wallet.id}`);
   await expect(page.getByRole('tabpanel').getByRole('alert')).toContainText(/not found/i);

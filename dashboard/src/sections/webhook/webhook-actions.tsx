@@ -1,8 +1,19 @@
 import type { WebhookSubscription } from 'src/lib/swissknife';
 
 import { useState } from 'react';
+import { usePopover } from 'minimal-shared/hooks';
 
-import { Alert, Stack, Button, TextField, Typography } from '@mui/material';
+import {
+  Alert,
+  Stack,
+  Button,
+  Divider,
+  MenuList,
+  MenuItem,
+  TextField,
+  Typography,
+  IconButton,
+} from '@mui/material';
 
 import { handleActionError } from 'src/utils/errors';
 
@@ -16,6 +27,8 @@ import {
 } from 'src/actions/webhooks';
 
 import { toast } from 'src/components/snackbar';
+import { Iconify } from 'src/components/iconify';
+import { CustomPopover } from 'src/components/custom-popover';
 
 import { WebhookDrawer } from './webhook-drawer';
 import { WebhookForm, SecretDrawer } from './webhook-form';
@@ -30,6 +43,7 @@ type Props = {
 
 export function WebhookActions({ isAdmin, subscription, id, onDeleted, onQueued }: Props) {
   const { t } = useTranslate();
+  const popover = usePopover();
   const [action, setAction] = useState<
     'delete' | 'rotate' | 'disable' | 'enable' | 'test' | 'retry'
   >();
@@ -65,28 +79,80 @@ export function WebhookActions({ isAdmin, subscription, id, onDeleted, onQueued 
   };
   return (
     <>
-      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-        <Button variant="outlined" onClick={() => setEditing(true)}>
-          {t('webhook.edit')}
-        </Button>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
         <Button
           variant="outlined"
+          onClick={() => setEditing(true)}
+          startIcon={<Iconify icon="solar:pen-2-bold-duotone" />}
+          aria-label={t('webhook.edit')}
+        >
+          {t('edit')}
+        </Button>
+        <Button
+          variant="contained"
+          color="inherit"
+          startIcon={<Iconify icon="iconamoon:send-fill" />}
           onClick={() => setAction('test')}
           disabled={subscription?.active === false}
         >
           {t('webhook.send_test')}
         </Button>
-        <Button onClick={() => setAction(subscription?.active === false ? 'enable' : 'disable')}>
-          {t(subscription?.active === false ? 'webhook.enable' : 'webhook.disable')}
-        </Button>
-        {!subscription && (
-          <Button onClick={() => setAction('enable')}>{t('webhook.enable')}</Button>
-        )}
-        <Button onClick={() => setAction('rotate')}>{t('webhook.rotate')}</Button>
-        <Button color="error" onClick={() => setAction('delete')}>
-          {t('delete')}
-        </Button>
+        <IconButton
+          sx={{ ml: 'auto' }}
+          onClick={popover.onOpen}
+          aria-label={t('developers.actions')}
+          aria-haspopup="menu"
+          aria-expanded={popover.open}
+        >
+          <Iconify icon="eva:more-vertical-fill" />
+        </IconButton>
       </Stack>
+      <CustomPopover open={popover.open} anchorEl={popover.anchorEl} onClose={popover.onClose}>
+        <MenuList autoFocusItem={popover.open}>
+          {subscription?.active !== false && (
+            <MenuItem
+              onClick={() => {
+                popover.onClose();
+                setAction('disable');
+              }}
+            >
+              <Iconify icon="solar:pause-circle-bold" />
+              {t('webhook.disable')}
+            </MenuItem>
+          )}
+          {!subscription?.active && (
+            <MenuItem
+              onClick={() => {
+                popover.onClose();
+                setAction('enable');
+              }}
+            >
+              <Iconify icon="solar:check-circle-bold" />
+              {t('webhook.enable')}
+            </MenuItem>
+          )}
+          <MenuItem
+            onClick={() => {
+              popover.onClose();
+              setAction('rotate');
+            }}
+          >
+            <Iconify icon="solar:restart-bold" />
+            {t('webhook.rotate')}
+          </MenuItem>
+          <Divider sx={{ borderStyle: 'dashed' }} />
+          <MenuItem
+            onClick={() => {
+              popover.onClose();
+              setAction('delete');
+            }}
+            sx={{ color: 'error.main' }}
+          >
+            <Iconify icon="solar:trash-bin-trash-bold" />
+            {t('delete')}
+          </MenuItem>
+        </MenuList>
+      </CustomPopover>
       {!subscription && (
         <Stack spacing={1.5}>
           <Typography variant="subtitle2">{t('webhook.retry_known')}</Typography>

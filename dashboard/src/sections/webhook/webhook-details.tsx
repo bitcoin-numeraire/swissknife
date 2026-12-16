@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { WebhookTarget } from 'src/actions/webhooks';
 import type { WebhookDelivery, WebhookSubscription } from 'src/lib/swissknife';
 
@@ -11,6 +12,7 @@ import {
   Stack,
   Table,
   Button,
+  Divider,
   MenuItem,
   Skeleton,
   TableRow,
@@ -97,67 +99,116 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
         <ErrorView errors={[error]} isLoading={[isLoading]} data={[subscription]} />
       ) : (
         <>
-          <Card sx={{ p: 2.5 }}>
-            <Stack spacing={2}>
-              <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
-                  {subscription.url}
-                </Typography>
-                <Label color={subscription.active ? 'success' : 'default'}>
-                  {t(subscription.active ? 'webhook.enabled' : 'webhook.disabled')}
-                </Label>
-                {subscription.event_types.map((event) => (
-                  <WebhookEventLabel key={event} event={event} />
-                ))}
+          <Card>
+            <Stack spacing={2} sx={{ px: 2.5, py: 2 }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+                <Box
+                  sx={{
+                    display: { xs: 'none', sm: 'grid' },
+                    placeItems: 'center',
+                    width: 44,
+                    height: 44,
+                    flexShrink: 0,
+                    borderRadius: 1.5,
+                    bgcolor: 'background.neutral',
+                    color: 'primary.main',
+                  }}
+                >
+                  <Iconify icon="solar:link-round-angle-bold-duotone" width={24} />
+                </Box>
+                <Stack sx={{ flex: 1, minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{ alignItems: 'center', gap: 1, justifyContent: 'space-between' }}
+                  >
+                    <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
+                      {subscription.url}
+                    </Typography>
+                    <Label color={subscription.active ? 'success' : 'default'}>
+                      {t(subscription.active ? 'webhook.enabled' : 'webhook.disabled')}
+                    </Label>
+                  </Stack>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      columnGap: 1.5,
+                      color: 'text.secondary',
+                    }}
+                  >
+                    <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5 }}>
+                      <Typography variant="caption">{t('webhook.webhook_id')}</Typography>
+                      <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+                        {compactId(subscription.id)}
+                      </Typography>
+                      <CopyButton
+                        size="small"
+                        value={subscription.id}
+                        title={t('webhook.copy_id', { label: t('webhook.webhook_id') })}
+                      />
+                    </Stack>
+                    <Typography variant="caption">
+                      {t('webhook.created')} {fDateTime(subscription.created_at)}
+                    </Typography>
+                    {subscription.updated_at && (
+                      <Typography variant="caption">
+                        {t('webhook.updated_at')} {fDateTime(subscription.updated_at)}
+                      </Typography>
+                    )}
+                  </Stack>
+                </Stack>
               </Stack>
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                  columnGap: 4,
-                  rowGap: 1,
+                  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+                  gap: { xs: 0.75, sm: 1.5 },
                 }}
               >
-                <OwnerRow
+                <OwnerField
                   label={t('webhook.account')}
                   idLabel={t('webhook.account_id')}
                   value={subscription.account_id}
                   name={accountName(subscription.account_id)}
                   href={canReadAccounts ? paths.admin.account(subscription.account_id) : undefined}
                 />
-                <OwnerRow
+                <OwnerField
                   label={t('webhook.wallet')}
                   idLabel={t('webhook.wallet_id')}
                   value={subscription.wallet_id}
                   name={walletName(subscription.wallet_id)}
                   href={canReadWallets ? paths.admin.wallet(subscription.wallet_id) : undefined}
                 />
-                <QuickDrawerCopyRow
-                  label={t('webhook.webhook_id')}
-                  value={compactId(subscription.id)}
-                  copyValue={subscription.id}
-                  copyLabel={t('webhook.copy_id', { label: t('webhook.webhook_id') })}
-                />
-                <QuickDrawerRow
-                  label={t('webhook.created')}
-                  value={fDateTime(subscription.created_at)}
-                />
-                {subscription.updated_at && (
-                  <QuickDrawerRow
-                    label={t('webhook.updated_at')}
-                    value={fDateTime(subscription.updated_at)}
-                  />
-                )}
+                <SubscriptionField label={t('webhook.events')}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      gap: 0.5,
+                      flexWrap: 'wrap',
+                      justifyContent: { xs: 'flex-end', sm: 'flex-start' },
+                    }}
+                  >
+                    {subscription.event_types.map((event) => (
+                      <WebhookEventLabel key={event} event={event} />
+                    ))}
+                  </Stack>
+                </SubscriptionField>
               </Box>
-              {canWrite && (
-                <WebhookActions
-                  isAdmin={isAdmin}
-                  subscription={subscription}
-                  onDeleted={onBack}
-                  onQueued={showDelivery}
-                />
-              )}
             </Stack>
+            {canWrite && (
+              <>
+                <Divider />
+                <Box sx={{ px: 2.5, py: 1.5 }}>
+                  <WebhookActions
+                    isAdmin={isAdmin}
+                    subscription={subscription}
+                    onDeleted={onBack}
+                    onQueued={showDelivery}
+                  />
+                </Box>
+              </>
+            )}
           </Card>
           <DeliveryList isAdmin={isAdmin} subscription={subscription} canWrite={canWrite} />
           <WebhookGuide />
@@ -167,7 +218,25 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
   );
 }
 
-function OwnerRow({
+function SubscriptionField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Stack
+      direction={{ xs: 'row', sm: 'column' }}
+      sx={{
+        alignItems: { xs: 'center', sm: 'flex-start' },
+        justifyContent: { xs: 'space-between', sm: 'flex-start' },
+        gap: { xs: 1.5, sm: 0.5 },
+      }}
+    >
+      <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
+        {label}
+      </Typography>
+      {children}
+    </Stack>
+  );
+}
+
+function OwnerField({
   label,
   idLabel,
   value,
@@ -182,25 +251,28 @@ function OwnerRow({
 }) {
   const { t } = useTranslate();
   return (
-    <QuickDrawerRow
-      label={label}
-      value={
-        <Stack
-          component="span"
-          direction="row"
-          sx={{ alignItems: 'center', overflowWrap: 'anywhere' }}
-        >
-          {href ? (
-            <Link component={RouterLink} href={href}>
-              {name}
-            </Link>
-          ) : (
-            name
-          )}
-          <CopyButton value={value} title={t('webhook.copy_id', { label: idLabel })} />
-        </Stack>
-      }
-    />
+    <SubscriptionField label={label}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: 'center', minWidth: 0, gap: 0.25, mr: { xs: -0.5, sm: 0 } }}
+      >
+        {href ? (
+          <Link
+            component={RouterLink}
+            href={href}
+            variant="subtitle2"
+            sx={{ overflowWrap: 'anywhere' }}
+          >
+            {name}
+          </Link>
+        ) : (
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+            {name}
+          </Typography>
+        )}
+        <CopyButton size="small" value={value} title={t('webhook.copy_id', { label: idLabel })} />
+      </Stack>
+    </SubscriptionField>
   );
 }
 
