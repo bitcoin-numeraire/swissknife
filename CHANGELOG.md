@@ -8,6 +8,17 @@ release notes when a tag is published.
 
 ## [Unreleased]
 
+### Added
+
+- Signed wallet webhooks with personal and administrative subscription management,
+  durable delivery history, bounded retries, and signing-secret rotation
+  ([#130](https://github.com/bitcoin-numeraire/swissknife/issues/130)).
+
+### Fixed
+
+- Replay queued Core Lightning invoice updates so settlements reach wallets and
+  integrations after a listener interruption.
+
 ## [0.3.5] - 2026-11-21
 
 ### Fixed

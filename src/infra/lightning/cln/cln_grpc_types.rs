@@ -4,7 +4,7 @@ use serde_bolt::bitcoin::hashes::{sha256, Hash};
 use std::str::FromStr;
 
 use crate::{
-    application::composition::Ledger,
+    application::{composition::Ledger, errors::LightningError},
     domains::{
         bitcoin::BtcOutputStatus,
         event::LnInvoicePaidEvent,
@@ -14,9 +14,7 @@ use crate::{
     infra::lightning::cln::cln::listfunds_outputs::ListfundsOutputsStatus,
 };
 
-use super::cln::{
-    listinvoices_invoices::ListinvoicesInvoicesStatus, ListinvoicesInvoices, WaitinvoiceResponse, XpayResponse,
-};
+use super::cln::{listinvoices_invoices::ListinvoicesInvoicesStatus, ListinvoicesInvoices, XpayResponse};
 
 impl From<XpayResponse> for Payment {
     fn from(val: XpayResponse) -> Self {
@@ -67,14 +65,24 @@ impl From<ListinvoicesInvoices> for Invoice {
     }
 }
 
-impl From<WaitinvoiceResponse> for LnInvoicePaidEvent {
-    fn from(val: WaitinvoiceResponse) -> Self {
-        LnInvoicePaidEvent {
-            payment_hash: hex::encode(&val.payment_hash),
-            amount_received_msat: val.amount_received_msat.as_ref().unwrap().msat,
+impl TryFrom<ListinvoicesInvoices> for LnInvoicePaidEvent {
+    type Error = LightningError;
+
+    fn try_from(val: ListinvoicesInvoices) -> Result<Self, Self::Error> {
+        let amount = val
+            .amount_received_msat
+            .ok_or_else(|| LightningError::Listener("Paid invoice missing received amount".into()))?;
+        let payment_time = val
+            .paid_at
+            .and_then(|time| i64::try_from(time).ok())
+            .and_then(|time| Utc.timestamp_opt(time, 0).single())
+            .ok_or_else(|| LightningError::Listener("Paid invoice missing a valid payment time".into()))?;
+        Ok(Self {
+            payment_hash: hex::encode(val.payment_hash),
+            amount_received_msat: amount.msat,
             fee_msat: 0,
-            payment_time: Utc.timestamp_opt(val.paid_at() as i64, 0).unwrap(),
-        }
+            payment_time,
+        })
     }
 }
 
@@ -93,6 +101,26 @@ impl From<ListfundsOutputsStatus> for BtcOutputStatus {
 mod tests {
     use super::*;
     use crate::infra::lightning::cln::cln::Amount;
+
+    #[test]
+    fn replay_requires_received_amount_and_valid_payment_time() {
+        let mut invoice = ListinvoicesInvoices {
+            paid_at: Some(1_700_000_000),
+            ..Default::default()
+        };
+        assert!(LnInvoicePaidEvent::try_from(invoice.clone()).is_err());
+        invoice.amount_received_msat = Some(Amount { msat: 42 });
+        assert_eq!(
+            LnInvoicePaidEvent::try_from(invoice.clone())
+                .unwrap()
+                .amount_received_msat,
+            42
+        );
+        invoice.paid_at = None;
+        assert!(LnInvoicePaidEvent::try_from(invoice.clone()).is_err());
+        invoice.paid_at = Some(u64::MAX);
+        assert!(LnInvoicePaidEvent::try_from(invoice).is_err());
+    }
 
     #[test]
     fn a_paid_invoice_preserves_requested_and_received_amounts_separately() {
