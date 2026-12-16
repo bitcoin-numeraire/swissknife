@@ -12,6 +12,7 @@ import {
   Table,
   Button,
   MenuItem,
+  Skeleton,
   TableRow,
   Accordion,
   TableBody,
@@ -47,6 +48,7 @@ import { ErrorView } from 'src/components/error';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { TableNoData, TableHeadCustom, TablePaginationCustom } from 'src/components/table';
+import { QuickDrawerRow, QuickDrawerCopyRow } from 'src/components/quick-drawer/quick-drawer-row';
 
 import { useAuthContext } from 'src/auth/hooks';
 
@@ -95,8 +97,8 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
         <ErrorView errors={[error]} isLoading={[isLoading]} data={[subscription]} />
       ) : (
         <>
-          <Card sx={{ p: 3 }}>
-            <Stack spacing={2.5}>
+          <Card sx={{ p: 2.5 }}>
+            <Stack spacing={2}>
               <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
                   {subscription.url}
@@ -104,33 +106,49 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
                 <Label color={subscription.active ? 'success' : 'default'}>
                   {t(subscription.active ? 'webhook.enabled' : 'webhook.disabled')}
                 </Label>
-              </Stack>
-              <Identifier label={t('webhook.webhook_id')} value={subscription.id} />
-              <Identifier
-                label={t('webhook.account')}
-                idLabel={t('webhook.account_id')}
-                value={subscription.account_id}
-                name={accountName(subscription.account_id)}
-                href={canReadAccounts ? paths.admin.account(subscription.account_id) : undefined}
-              />
-              <Identifier
-                label={t('webhook.wallet')}
-                idLabel={t('webhook.wallet_id')}
-                value={subscription.wallet_id}
-                name={walletName(subscription.wallet_id)}
-                href={canReadWallets ? paths.admin.wallet(subscription.wallet_id) : undefined}
-              />
-              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                 {subscription.event_types.map((event) => (
                   <WebhookEventLabel key={event} event={event} />
                 ))}
               </Stack>
-              <Typography variant="caption" color="text.secondary">
-                {t('webhook.created')}: {fDateTime(subscription.created_at)}
-                {subscription.updated_at
-                  ? ` · ${t('webhook.updated_at')}: ${fDateTime(subscription.updated_at)}`
-                  : ''}
-              </Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                  columnGap: 4,
+                  rowGap: 1,
+                }}
+              >
+                <OwnerRow
+                  label={t('webhook.account')}
+                  idLabel={t('webhook.account_id')}
+                  value={subscription.account_id}
+                  name={accountName(subscription.account_id)}
+                  href={canReadAccounts ? paths.admin.account(subscription.account_id) : undefined}
+                />
+                <OwnerRow
+                  label={t('webhook.wallet')}
+                  idLabel={t('webhook.wallet_id')}
+                  value={subscription.wallet_id}
+                  name={walletName(subscription.wallet_id)}
+                  href={canReadWallets ? paths.admin.wallet(subscription.wallet_id) : undefined}
+                />
+                <QuickDrawerCopyRow
+                  label={t('webhook.webhook_id')}
+                  value={compactId(subscription.id)}
+                  copyValue={subscription.id}
+                  copyLabel={t('webhook.copy_id', { label: t('webhook.webhook_id') })}
+                />
+                <QuickDrawerRow
+                  label={t('webhook.created')}
+                  value={fDateTime(subscription.created_at)}
+                />
+                {subscription.updated_at && (
+                  <QuickDrawerRow
+                    label={t('webhook.updated_at')}
+                    value={fDateTime(subscription.updated_at)}
+                  />
+                )}
+              </Box>
               {canWrite && (
                 <WebhookActions
                   isAdmin={isAdmin}
@@ -149,38 +167,40 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
   );
 }
 
-function Identifier({
+function OwnerRow({
   label,
-  idLabel = label,
+  idLabel,
   value,
   name,
   href,
 }: {
   label: string;
-  idLabel?: string;
+  idLabel: string;
   value: string;
-  name?: string;
+  name: string;
   href?: string;
 }) {
   const { t } = useTranslate();
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography variant="caption" color="text.secondary">
-          {label}
-        </Typography>
-        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+    <QuickDrawerRow
+      label={label}
+      value={
+        <Stack
+          component="span"
+          direction="row"
+          sx={{ alignItems: 'center', overflowWrap: 'anywhere' }}
+        >
           {href ? (
             <Link component={RouterLink} href={href}>
               {name}
             </Link>
           ) : (
-            name || compactId(value)
+            name
           )}
-        </Typography>
-      </Box>
-      <CopyButton value={value} title={t('webhook.copy_id', { label: idLabel })} />
-    </Stack>
+          <CopyButton value={value} title={t('webhook.copy_id', { label: idLabel })} />
+        </Stack>
+      }
+    />
   );
 }
 
@@ -267,6 +287,7 @@ function DeliveryList({
                           scroll={false}
                           title={delivery.event_type}
                           variant="subtitle2"
+                          sx={{ display: 'block', py: 0.5 }}
                         >
                           <WebhookEventName event={delivery.event_type} />
                         </Link>
@@ -301,6 +322,7 @@ function DeliveryList({
           isAdmin={isAdmin}
           target={subscription}
           deliveryId={selected}
+          preview={data?.find((delivery) => delivery.id === selected)}
           canWrite={canWrite}
           active={subscription.active}
           onClose={() => change({ delivery: undefined })}
@@ -314,6 +336,7 @@ function DeliveryDetails({
   isAdmin,
   target,
   deliveryId,
+  preview,
   canWrite,
   active,
   onClose,
@@ -321,6 +344,7 @@ function DeliveryDetails({
   isAdmin: boolean;
   target: WebhookTarget;
   deliveryId: string;
+  preview?: WebhookDelivery;
   canWrite: boolean;
   active: boolean;
   onClose: VoidFunction;
@@ -329,7 +353,8 @@ function DeliveryDetails({
   const { user } = useAuthContext();
   const { selectWallet } = useAccountContext();
   const router = useRouter();
-  const { data, error, isLoading } = useWebhookDelivery(isAdmin, target, deliveryId);
+  const { data: details, error, isLoading } = useWebhookDelivery(isAdmin, target, deliveryId);
+  const data = details ?? preview;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const retry = async () => {
@@ -363,71 +388,115 @@ function DeliveryDetails({
     }
   };
   return (
-    <WebhookDrawer title={t('webhook.delivery_details')} onClose={busy ? undefined : onClose}>
+    <WebhookDrawer
+      title={t('webhook.delivery_details')}
+      subtitle={data?.event_type}
+      onClose={busy ? undefined : onClose}
+    >
       {!data || error ? (
         <ErrorView errors={[error]} isLoading={[isLoading]} data={[data]} />
       ) : (
-        <Stack spacing={2.5}>
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-            <DeliveryState status={data.status} />
-            <Typography variant="body2">
-              {t('webhook.attempt_count', {
-                count: data.attempt_count,
-                max: data.max_attempts,
-              })}
+        <Stack spacing={3}>
+          <Stack
+            spacing={1.5}
+            sx={(theme) => ({
+              p: 2,
+              borderRadius: 1,
+              bgcolor: 'background.neutral',
+              border: `1px solid ${theme.vars.palette.divider}`,
+            })}
+          >
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
+              }}
+            >
+              <DeliveryState status={data.status} />
+              {data.in_flight && <Label color="info">{t('webhook.in_flight')}</Label>}
+              <Typography variant="body2" color="text.secondary">
+                {t('webhook.attempt_count', { count: data.attempt_count, max: data.max_attempts })}
+              </Typography>
+            </Stack>
+            <Typography variant="h4">
+              <WebhookEventName event={data.event_type} />
             </Typography>
-            {data.in_flight && <Label color="info">{t('webhook.in_flight')}</Label>}
           </Stack>
-          <Identifier label={t('webhook.delivery_id')} value={data.id} />
-          <Identifier label={t('webhook.event_id')} value={data.event_id} />
-          <Typography variant="body2">
-            {t('webhook.event')}: {data.event_type}
-          </Typography>
-          <Typography variant="body2">
-            {t('webhook.response')}: {data.response_status ?? '—'}
-          </Typography>
+          <Stack spacing={1.5}>
+            <QuickDrawerRow
+              label={t('webhook.response')}
+              value={data.response_status?.toString() ?? '—'}
+            />
+            <QuickDrawerRow label={t('webhook.created')} value={fDateTime(data.created_at)} />
+            {data.updated_at && (
+              <QuickDrawerRow label={t('webhook.updated_at')} value={fDateTime(data.updated_at)} />
+            )}
+            {data.delivered_at && (
+              <QuickDrawerRow
+                label={t('webhook.delivered_at')}
+                value={fDateTime(data.delivered_at)}
+              />
+            )}
+            {data.next_attempt_at && (
+              <QuickDrawerRow
+                label={t('webhook.next_attempt')}
+                value={fDateTime(data.next_attempt_at)}
+              />
+            )}
+            <QuickDrawerCopyRow
+              label={t('webhook.delivery_id')}
+              value={compactId(data.id)}
+              copyValue={data.id}
+              copyLabel={t('webhook.copy_id', { label: t('webhook.delivery_id') })}
+            />
+            <QuickDrawerCopyRow
+              label={t('webhook.event_id')}
+              value={compactId(data.event_id)}
+              copyValue={data.event_id}
+              copyLabel={t('webhook.copy_id', { label: t('webhook.event_id') })}
+            />
+          </Stack>
           {data.last_error && (
             <Alert severity="warning" sx={{ overflowWrap: 'anywhere' }}>
               {data.last_error}
             </Alert>
           )}
-          <Typography variant="body2">
-            {t('webhook.created')}: {fDateTime(data.created_at)}
-          </Typography>
-          {data.updated_at && (
-            <Typography variant="body2">
-              {t('webhook.updated_at')}: {fDateTime(data.updated_at)}
-            </Typography>
-          )}
-          {data.delivered_at && (
-            <Typography variant="body2">
-              {t('webhook.delivered_at')}: {fDateTime(data.delivered_at)}
-            </Typography>
-          )}
-          {data.next_attempt_at && (
-            <Typography variant="body2">
-              {t('webhook.next_attempt')}: {fDateTime(data.next_attempt_at)}
-            </Typography>
-          )}
           {data.resource_id &&
             (!isAdmin || user?.permissions.includes(Permission.READ_TRANSACTION)) && (
-              <Button onClick={openResource}>{t('webhook.related_transaction')}</Button>
+              <Button
+                onClick={openResource}
+                variant="outlined"
+                color="inherit"
+                startIcon={<Iconify icon="solar:bill-list-bold-duotone" />}
+              >
+                {t('webhook.related_transaction')}
+              </Button>
             )}
-          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-            <Typography variant="subtitle2">{t('webhook.payload')}</Typography>
-            <CopyButton value={JSON.stringify(data.payload, null, 2)} />
-          </Stack>
-          <TextField
-            multiline
-            minRows={6}
-            maxRows={16}
-            value={JSON.stringify(data.payload, null, 2)}
-            slotProps={{
-              input: { readOnly: true, sx: { fontFamily: 'monospace', fontSize: 13 } },
-              htmlInput: { 'aria-label': t('webhook.payload') },
-            }}
-          />
-          {canWrite &&
+          {details ? (
+            <Stack spacing={1}>
+              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography variant="subtitle2">{t('webhook.payload')}</Typography>
+                <CopyButton value={JSON.stringify(details.payload, null, 2)} />
+              </Stack>
+              <TextField
+                multiline
+                minRows={6}
+                maxRows={16}
+                value={JSON.stringify(details.payload, null, 2)}
+                slotProps={{
+                  input: { readOnly: true, sx: { fontFamily: 'monospace', fontSize: 13 } },
+                  htmlInput: { 'aria-label': t('webhook.payload') },
+                }}
+              />
+            </Stack>
+          ) : (
+            <Skeleton variant="rounded" height={160} />
+          )}
+          {details &&
+            canWrite &&
             (confirm ? (
               <Stack spacing={1.5}>
                 <Typography variant="subtitle2">{t('webhook.confirm_retry_title')}</Typography>

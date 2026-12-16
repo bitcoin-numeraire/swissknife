@@ -99,6 +99,14 @@ test('ordinary owner manages the complete lifecycle, diagnostics and old API-key
   await expect(details.getByText('Stopped', { exact: true })).toBeVisible({ timeout: 20_000 });
   const payload = await details.getByLabel('Signed payload').inputValue();
   expect(JSON.parse(payload).type).toBe('webhook.test');
+  await expect(details.getByRole('heading', { name: 'Test event' })).toBeVisible();
+  const deliveryId = new URL(page.url()).searchParams.get('delivery');
+  await details.getByRole('button', { name: 'Copy Delivery ID' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(deliveryId);
+  await details.getByRole('button', { name: 'Copy Event ID' }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(JSON.parse(payload).id);
   await details.getByRole('button', { name: 'Retry delivery', exact: true }).click();
   await expect(details.getByText('Retry this delivery?', { exact: true })).toBeVisible();
   await details.getByRole('button', { name: 'Confirm', exact: true }).click();
@@ -406,6 +414,14 @@ test('read/write admin preserves account filters and pagination while editing an
     `/admin/accounts/?id=${owner.id}`
   );
   await expect(page.getByRole('tabpanel')).not.toContainText(owner.id);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  for (const [label, id] of [
+    ['Account', owner.id],
+    ['Wallet', wallet.id],
+  ]) {
+    await page.getByRole('button', { name: `Copy ${label} ID`, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(id);
+  }
   await confirmAction(page, 'Disable', 'Disable webhook?');
   await page.getByRole('button', { name: 'All webhooks', exact: true }).click();
   await expect(page.getByLabel('Account ID', { exact: true })).toHaveValue(owner.id);
