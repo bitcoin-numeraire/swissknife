@@ -21,6 +21,7 @@ import {
   TableCell,
   TextField,
   Typography,
+  useMediaQuery,
   AccordionDetails,
   AccordionSummary,
 } from '@mui/material';
@@ -75,10 +76,10 @@ type Props = {
   id: string;
   walletId?: string;
   canWrite: boolean;
-  onBack: VoidFunction;
+  onDeleted: VoidFunction;
 };
 
-export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Props) {
+export function WebhookDetails({ isAdmin, id, walletId, canWrite, onDeleted }: Props) {
   const { t } = useTranslate();
   const { data: subscription, error, isLoading } = useWebhook(isAdmin, id, walletId);
   const router = useRouter();
@@ -88,13 +89,6 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
     router.replace(webhookHref(params, { delivery }), { scroll: false });
   return (
     <Stack spacing={3}>
-      <Button
-        startIcon={<Iconify icon="eva:arrow-ios-back-fill" />}
-        onClick={onBack}
-        sx={{ alignSelf: 'flex-start' }}
-      >
-        {t('webhook.back')}
-      </Button>
       {!subscription || error ? (
         <ErrorView errors={[error]} isLoading={[isLoading]} data={[subscription]} />
       ) : (
@@ -111,7 +105,7 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
                     flexShrink: 0,
                     borderRadius: 1.5,
                     bgcolor: 'background.neutral',
-                    color: 'primary.main',
+                    color: 'text.secondary',
                   }}
                 >
                   <Iconify icon="solar:link-round-angle-bold-duotone" width={24} />
@@ -203,7 +197,7 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onBack }: Prop
                   <WebhookActions
                     isAdmin={isAdmin}
                     subscription={subscription}
-                    onDeleted={onBack}
+                    onDeleted={onDeleted}
                     onQueued={showDelivery}
                   />
                 </Box>
@@ -259,6 +253,7 @@ function OwnerField({
         {href ? (
           <Link
             component={RouterLink}
+            color="inherit"
             href={href}
             variant="subtitle2"
             sx={{ overflowWrap: 'anywhere' }}
@@ -288,6 +283,7 @@ function DeliveryList({
   const { t } = useTranslate();
   const params = useSearchParams();
   const router = useRouter();
+  const compact = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const page = Math.max(0, Number(params.get('delivery_page')) || 0);
   const rows = 10;
   const status = Object.values(WebhookDeliveryStatus).find(
@@ -307,11 +303,11 @@ function DeliveryList({
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={2}
-          sx={{ p: 2.5, justifyContent: 'space-between' }}
+          sx={{ px: 2.5, py: 2, justifyContent: 'space-between', alignItems: { sm: 'center' } }}
         >
           <Stack spacing={0.5}>
             <Typography variant="h6">{t('webhook.deliveries')}</Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {t('webhook.history_help')}
             </Typography>
           </Stack>
@@ -338,7 +334,12 @@ function DeliveryList({
         ) : (
           <>
             <Scrollbar>
-              <Table sx={{ minWidth: 540, '& .MuiTableCell-root': { px: { xs: 1.5, md: 2 } } }}>
+              <Table
+                sx={{
+                  minWidth: { sm: 540 },
+                  '& .MuiTableCell-root': { px: { xs: 2, sm: 1.5, md: 2 } },
+                }}
+              >
                 <TableHeadCustom
                   headCells={[
                     { id: 'event', label: t('webhook.event') },
@@ -346,7 +347,7 @@ function DeliveryList({
                     { id: 'attempts', label: t('webhook.attempts') },
                     { id: 'response', label: t('webhook.response') },
                     { id: 'created', label: t('webhook.created') },
-                  ]}
+                  ].slice(0, compact ? 2 : undefined)}
                 />
                 <TableBody>
                   {data?.slice(0, rows).map((delivery) => (
@@ -354,6 +355,7 @@ function DeliveryList({
                       <TableCell>
                         <Link
                           component={RouterLink}
+                          color="inherit"
                           href={webhookHref(params, { delivery: delivery.id })}
                           replace
                           scroll={false}
@@ -363,15 +365,37 @@ function DeliveryList({
                         >
                           <WebhookEventName event={delivery.event_type} />
                         </Link>
+                        {compact && (
+                          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                            {fDateTime(delivery.created_at)}
+                          </Typography>
+                        )}
                       </TableCell>
                       <TableCell>
                         <DeliveryState status={delivery.status} />
+                        {compact && (
+                          <Typography
+                            variant="caption"
+                            sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}
+                          >
+                            {t('webhook.attempt_count', {
+                              count: delivery.attempt_count,
+                              max: delivery.max_attempts,
+                            })}
+                            {delivery.response_status != null &&
+                              ` · HTTP ${delivery.response_status}`}
+                          </Typography>
+                        )}
                       </TableCell>
-                      <TableCell>
-                        {delivery.attempt_count} / {delivery.max_attempts}
-                      </TableCell>
-                      <TableCell>{delivery.response_status ?? '—'}</TableCell>
-                      <TableCell>{fDateTime(delivery.created_at)}</TableCell>
+                      {!compact && (
+                        <>
+                          <TableCell>
+                            {delivery.attempt_count} / {delivery.max_attempts}
+                          </TableCell>
+                          <TableCell>{delivery.response_status ?? '—'}</TableCell>
+                          <TableCell>{fDateTime(delivery.created_at)}</TableCell>
+                        </>
+                      )}
                     </TableRow>
                   ))}
                   <TableNoData notFound={!data?.length} />
@@ -549,9 +573,13 @@ function DeliveryDetails({
             )}
           {details ? (
             <Stack spacing={1}>
-              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+              <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5 }}>
                 <Typography variant="subtitle2">{t('webhook.payload')}</Typography>
-                <CopyButton value={JSON.stringify(details.payload, null, 2)} />
+                <CopyButton
+                  size="small"
+                  title={t('copy')}
+                  value={JSON.stringify(details.payload, null, 2)}
+                />
               </Stack>
               <TextField
                 multiline

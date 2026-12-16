@@ -1044,7 +1044,6 @@
     "edit": "Edit webhook",
     "enable": "Enable",
     "enabled": "Enabled",
-    "enabled_state": "Subscription status",
     "event": "Event",
     "event_id": "Event ID",
     "event_names": {
@@ -1065,10 +1064,10 @@
     "integration_guide": "Integration and signature verification",
     "latest_delivery": "Latest delivery",
     "my_title": "My webhooks",
-    "newest": "Newest first",
+    "newest": "Newest",
     "next_attempt": "Next attempt",
     "no_deliveries": "No deliveries yet",
-    "oldest": "Oldest first",
+    "oldest": "Oldest",
     "order": "Order",
     "payload": "Signed payload",
     "queued": "Delivery queued. The status will update automatically.",
@@ -1116,7 +1115,6 @@
   },
   "developers": {
     "title": "Developers",
-    "description": "Manage the credentials and webhooks that connect your applications to SwissKnife.",
     "scope": "Resource scope",
     "mine": "My resources",
     "instance": "Instance resources",

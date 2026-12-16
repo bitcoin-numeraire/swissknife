@@ -430,7 +430,7 @@ test('read/write admin preserves account filters and pagination while editing an
   await confirmAction(page, 'Disable', 'Disable webhook?');
   await page.getByRole('button', { name: 'All webhooks', exact: true }).click();
   await expect(page.getByLabel('Account ID', { exact: true })).toHaveValue(owner.id);
-  await page.getByLabel('Subscription status', { exact: true }).click();
+  await page.getByLabel('Status', { exact: true }).click();
   await page.getByRole('option', { name: 'Disabled', exact: true }).click();
   await expect(page.getByRole('link', { name: selectedUrl, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: new RegExp(batch) })).toHaveCount(1);
@@ -525,15 +525,16 @@ test('mobile layout and keyboard tabs remain usable; rejected sessions leave the
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, request, 'itest-account');
   const webhookTab = page.getByRole('tab', { name: 'Webhooks', exact: true });
+  await expect(page.getByRole('columnheader')).toHaveCount(2);
   await webhookTab.focus();
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'API Keys', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab', { name: 'API Keys', exact: true })).toHaveAttribute(
     'aria-selected',
     'true'
   );
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(webhookTab).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

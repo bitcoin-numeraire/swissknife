@@ -1043,7 +1043,6 @@
     "edit": "Modifier le webhook",
     "enable": "Activer",
     "enabled": "Activé",
-    "enabled_state": "État de l’abonnement",
     "event": "Événement",
     "event_id": "ID de l’événement",
     "event_names": {
@@ -1064,10 +1063,10 @@
     "integration_guide": "Intégration et vérification de signature",
     "latest_delivery": "Dernière livraison",
     "my_title": "Mes webhooks",
-    "newest": "Plus récents d’abord",
+    "newest": "Plus récents",
     "next_attempt": "Prochaine tentative",
     "no_deliveries": "Aucune livraison",
-    "oldest": "Plus anciens d’abord",
+    "oldest": "Plus anciens",
     "order": "Ordre",
     "payload": "Contenu signé",
     "queued": "Livraison en attente. L’état sera mis à jour automatiquement.",
@@ -1115,7 +1114,6 @@
   },
   "developers": {
     "title": "Développeurs",
-    "description": "Gérez les identifiants et les webhooks qui relient vos applications à SwissKnife.",
     "scope": "Portée des ressources",
     "mine": "Mes ressources",
     "instance": "Ressources de l’instance",

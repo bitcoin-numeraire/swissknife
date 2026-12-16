@@ -8,8 +8,8 @@ import {
   Tabs,
   Stack,
   Button,
-  Typography,
   ToggleButton,
+  useMediaQuery,
   ToggleButtonGroup,
 } from '@mui/material';
 
@@ -36,6 +36,7 @@ export function DevelopersView() {
   const { account, accountLoading, accountError, refreshAccount } = useAccountContext();
   const router = useRouter();
   const params = useSearchParams();
+  const mdUp = useMediaQuery((theme) => theme.breakpoints.up('md'));
   const tab = params.get('tab') === 'webhooks' ? 'webhooks' : 'api-keys';
   const permissions: string[] = user?.permissions ?? [];
   const canRead = permissions.includes(
@@ -69,7 +70,8 @@ export function DevelopersView() {
         <Grid size={{ xs: 12, md: 3 }}>
           <Card sx={{ p: 1, borderRadius: 1 }}>
             <Tabs
-              orientation="vertical"
+              orientation={mdUp ? 'vertical' : 'horizontal'}
+              variant={mdUp ? 'standard' : 'fullWidth'}
               value={tab}
               onChange={(_, value) => navigate(value, false)}
               aria-label={t('developers.title')}
@@ -96,8 +98,9 @@ export function DevelopersView() {
                     px: 2,
                     py: 1.5,
                     borderRadius: 1,
-                    justifyContent: 'flex-start',
-                    gap: 1.5,
+                    justifyContent: { xs: 'center', md: 'flex-start' },
+                    gap: 1,
+                    maxWidth: 'none',
                     bgcolor: tab === value ? 'action.selected' : 'transparent',
                     color: tab === value ? 'text.primary' : 'text.secondary',
                   }}
@@ -108,22 +111,19 @@ export function DevelopersView() {
         </Grid>
         <Grid size={{ xs: 12, md: 9 }}>
           <Stack spacing={3}>
-            <Stack spacing={1.5}>
-              <Typography color="text.secondary">{t('developers.description')}</Typography>
-              {(canRead || canWrite) && (
-                <ToggleButtonGroup
-                  exclusive
-                  value={isAdmin ? 'admin' : 'me'}
-                  onChange={(_, value) => value && navigate(tab, value === 'admin')}
-                  aria-label={t('developers.scope')}
-                  size="small"
-                  sx={{ alignSelf: 'flex-start' }}
-                >
-                  <ToggleButton value="me">{t('developers.mine')}</ToggleButton>
-                  <ToggleButton value="admin">{t('developers.instance')}</ToggleButton>
-                </ToggleButtonGroup>
-              )}
-            </Stack>
+            {(canRead || canWrite) && (
+              <ToggleButtonGroup
+                exclusive
+                value={isAdmin ? 'admin' : 'me'}
+                onChange={(_, value) => value && navigate(tab, value === 'admin')}
+                aria-label={t('developers.scope')}
+                size="small"
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                <ToggleButton value="me">{t('developers.mine')}</ToggleButton>
+                <ToggleButton value="admin">{t('developers.instance')}</ToggleButton>
+              </ToggleButtonGroup>
+            )}
             <Box
               role="tabpanel"
               id={`developers-${tab}`}
