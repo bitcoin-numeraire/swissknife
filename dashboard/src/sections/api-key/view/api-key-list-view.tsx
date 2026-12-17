@@ -2,31 +2,22 @@
 
 import { useState } from 'react';
 
-import { Alert, Stack, Button, TextField, Typography } from '@mui/material';
-
-import { handleActionError } from 'src/utils/errors';
+import { Stack, Button, Typography } from '@mui/material';
 
 import { useTranslate } from 'src/locales';
-import { revokeApiKey } from 'src/lib/swissknife';
 import { useListAccountApiKeys } from 'src/actions/account-wallet';
 import { refreshApiKeys, useListApiKeys } from 'src/actions/api-key';
 
-import { toast } from 'src/components/snackbar';
 import { ErrorView } from 'src/components/error';
 import { CreateApiKeyDrawer } from 'src/components/api-key';
-import { ConfirmDialog } from 'src/components/custom-dialog';
 
 import { ApiKeyList } from '../api-key-list';
 import { SettingsApiKey } from '../../settings/settings-api-key';
 
-type Props = { isAdmin: boolean; canRead: boolean; canWrite: boolean };
+type Props = { isAdmin: boolean; canWrite: boolean };
 
-export function ApiKeysPanel({ isAdmin, canRead, canWrite }: Props) {
-  return isAdmin ? (
-    <InstanceApiKeysPanel canRead={canRead} canWrite={canWrite} />
-  ) : (
-    <MyApiKeysPanel />
-  );
+export function ApiKeysPanel({ isAdmin, canWrite }: Props) {
+  return isAdmin ? <InstanceApiKeysPanel canWrite={canWrite} /> : <MyApiKeysPanel />;
 }
 
 function MyApiKeysPanel() {
@@ -38,26 +29,9 @@ function MyApiKeysPanel() {
   );
 }
 
-function InstanceApiKeysPanel({ canRead, canWrite }: Omit<Props, 'isAdmin'>) {
+function InstanceApiKeysPanel({ canWrite }: Omit<Props, 'isAdmin'>) {
   const { t } = useTranslate();
   const [creating, setCreating] = useState(false);
-  const [keyId, setKeyId] = useState('');
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const revoke = async () => {
-    setBusy(true);
-    try {
-      await revokeApiKey<true>({ throwOnError: true, path: { id: keyId } });
-      setKeyId('');
-      setConfirm(false);
-      toast.success(t('settings_api_key.revoke_success'));
-      await refreshApiKeys();
-    } catch (error) {
-      handleActionError(error);
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <Stack spacing={3}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -68,26 +42,8 @@ function InstanceApiKeysPanel({ canRead, canWrite }: Omit<Props, 'isAdmin'>) {
           </Button>
         )}
       </Stack>
-      {canRead ? (
-        <InstanceApiKeysList canWrite={canWrite} />
-      ) : (
-        <>
-          <Alert severity="info">{t('developers.api_keys_write_only')}</Alert>
-          <TextField
-            label={t('developers.api_key_id')}
-            value={keyId}
-            onChange={(event) => setKeyId(event.target.value)}
-          />
-          <Button
-            color="error"
-            disabled={!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(keyId)}
-            onClick={() => setConfirm(true)}
-          >
-            {t('revoke')}
-          </Button>
-        </>
-      )}
-      {creating && (
+      <InstanceApiKeysList canWrite={canWrite} />
+      {canWrite && creating && (
         <CreateApiKeyDrawer
           title={t('settings_api_key.new_dialog_title')}
           open
@@ -98,17 +54,6 @@ function InstanceApiKeysPanel({ canRead, canWrite }: Omit<Props, 'isAdmin'>) {
           isAdmin
         />
       )}
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => !busy && setConfirm(false)}
-        title={t('confirm_delete_title')}
-        content={keyId}
-        action={
-          <Button color="error" variant="contained" loading={busy} onClick={revoke}>
-            {t('revoke')}
-          </Button>
-        }
-      />
     </Stack>
   );
 }

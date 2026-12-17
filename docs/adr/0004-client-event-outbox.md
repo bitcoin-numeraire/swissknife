@@ -87,10 +87,10 @@ Retention takes the same event-log lock as fan-out and subscription changes. It 
 ### Dashboard diagnostics and explicit delivery actions
 
 The Developers dashboard separates personal and instance scope for both API keys
-and webhooks. Personal operations use `/me` even for administrators. Administrative
-read and write permissions remain independent; write-only users supply known IDs
-without fetching other accounts or wallets. Secrets remain in transient component
-state until acknowledged, and are never stored in list/detail caches.
+and webhooks. Personal operations use `/me` even for administrators. The dashboard
+shows instance resources only with read permission for the selected tab and
+requires the matching write permission for changes. Secrets remain in transient
+component state until acknowledged and are never stored in list/detail caches.
 
 Both webhook route families expose filtered, paginated `GET /{id}/deliveries`,
 `GET /{id}/deliveries/{delivery_id}` with the retained signed payload,

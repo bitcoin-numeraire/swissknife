@@ -89,24 +89,20 @@ function WalletOptions({
 type Props = {
   isAdmin: boolean;
   subscription?: WebhookSubscription;
-  targetId?: string;
   onClose: VoidFunction;
   onCreated?: (id: string, walletId: string) => void;
 };
 
-export function WebhookForm({ isAdmin, subscription, targetId, onClose, onCreated }: Props) {
+export function WebhookForm({ isAdmin, subscription, onClose, onCreated }: Props) {
   const { t } = useTranslate();
   const { activeWalletId } = useAccountContext();
   const { wallets, walletName, accountName, canReadWallets, walletsLoading, walletsError } =
     useWebhookDirectory(isAdmin);
   const [secret, setSecret] = useState<string>();
   const [created, setCreated] = useState<{ id: string; walletId: string }>();
-  const writeOnly = !!targetId && !subscription;
-  const editing = !!subscription || !!targetId;
   const schema = zCreateWebhookSubscriptionRequest.extend({
-    wallet_id: editing ? zod.string().optional() : zod.uuid(t('webhook.wallet_required')),
+    wallet_id: zod.uuid(t('webhook.wallet_required')),
     url: zod.string().refine((value) => {
-      if (writeOnly && !value) return true;
       try {
         const url = new URL(value);
         return url.protocol === 'https:' && !url.username && !url.password && !url.hash;
@@ -114,9 +110,7 @@ export function WebhookForm({ isAdmin, subscription, targetId, onClose, onCreate
         return false;
       }
     }, t('webhook.https_required')),
-    event_types: writeOnly
-      ? zod.array(zod.enum(ClientEventType))
-      : zod.array(zod.enum(ClientEventType)).min(1, t('webhook.events_required')),
+    event_types: zod.array(zod.enum(ClientEventType)).min(1, t('webhook.events_required')),
   });
   const methods = useForm({
     resolver: zodResolver(schema),
@@ -128,16 +122,16 @@ export function WebhookForm({ isAdmin, subscription, targetId, onClose, onCreate
   });
   const submit = methods.handleSubmit(async (values) => {
     try {
-      if (subscription || targetId) {
-        await changeWebhook(isAdmin, subscription ?? { id: targetId!, wallet_id: '' }, {
-          url: values.url || undefined,
-          event_types: values.event_types.length ? values.event_types : undefined,
+      if (subscription) {
+        await changeWebhook(isAdmin, subscription, {
+          url: values.url,
+          event_types: values.event_types,
         });
         toast.success(t('webhook.updated'));
         onClose();
         return;
       }
-      const data = await addWebhook(isAdmin, values.wallet_id ?? '', {
+      const data = await addWebhook(isAdmin, values.wallet_id, {
         url: values.url,
         event_types: values.event_types,
       });
@@ -160,13 +154,12 @@ export function WebhookForm({ isAdmin, subscription, targetId, onClose, onCreate
     );
   return (
     <WebhookDrawer
-      title={t(editing ? 'webhook.edit' : 'webhook.create')}
+      title={t(subscription ? 'webhook.edit' : 'webhook.create')}
       onClose={methods.formState.isSubmitting ? undefined : onClose}
     >
       <Form methods={methods} onSubmit={submit}>
         <Stack spacing={3}>
-          {writeOnly && <Alert severity="info">{t('webhook.write_only_edit')}</Alert>}
-          {!editing &&
+          {!subscription &&
             (isAdmin && (!canReadWallets || walletsError) ? (
               <>
                 {walletsError && <Alert severity="warning">{t('webhook.wallet_load_error')}</Alert>}
@@ -201,13 +194,8 @@ export function WebhookForm({ isAdmin, subscription, targetId, onClose, onCreate
             <Button onClick={onClose} disabled={methods.formState.isSubmitting}>
               {t('cancel')}
             </Button>
-            <Button
-              type="submit"
-              variant="contained"
-              loading={methods.formState.isSubmitting}
-              disabled={writeOnly && !methods.watch('url') && !methods.watch('event_types').length}
-            >
-              {t(editing ? 'save' : 'webhook.create')}
+            <Button type="submit" variant="contained" loading={methods.formState.isSubmitting}>
+              {t(subscription ? 'save' : 'webhook.create')}
             </Button>
           </Stack>
         </Stack>

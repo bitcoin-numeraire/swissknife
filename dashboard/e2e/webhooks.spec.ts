@@ -219,85 +219,26 @@ test('read-only admin can inspect another account but has no mutation controls',
   await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible();
 });
 
-test('write-only admin manages known targets without broad read requests', async ({
+test('write-only admin stays in personal scope on both Developers tabs', async ({
   page,
   request,
 }) => {
-  const ownerToken = await token(request, 'itest-webhooks-other');
-  const owner = await (
-    await request.get(`${api}/v1/me`, { headers: { Authorization: `Bearer ${ownerToken}` } })
-  ).json();
-  const forbiddenReads: string[] = [];
+  const adminRequests: string[] = [];
   page.on('request', (req) => {
-    if (
-      req.method() === 'GET' &&
-      /\/v1\/(webhooks|wallets|accounts|api-keys)(?:[/?]|$)/.test(req.url())
-    )
-      forbiddenReads.push(req.url());
+    if (/\/v1\/(webhooks|wallets|accounts|api-keys)(?:[/?]|$)/.test(req.url()))
+      adminRequests.push(req.url());
   });
   await signIn(page, request, 'itest-webhooks-write');
-  await page.getByRole('button', { name: 'Instance resources', exact: true }).click();
-  await expect(page).toHaveURL(/scope=admin/);
-  await expect(
-    page.getByRole('button', { name: 'Instance resources', exact: true })
-  ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Create webhook', exact: true }).click();
-  await page.getByRole('dialog').getByLabel('Wallet ID', { exact: true }).fill(owner.wallets[0].id);
-  await page
-    .getByRole('dialog')
-    .getByLabel('Destination URL')
-    .fill(`https://127.0.0.1/writeonly-${Date.now()}`);
-  await page
-    .getByRole('dialog')
-    .getByRole('checkbox', { name: 'invoice.paid', exact: true })
-    .check();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Create webhook', exact: true })
-    .click();
-  await page.getByRole('checkbox', { name: 'I have saved this secret securely' }).check();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByLabel('Webhook ID', { exact: true })).not.toHaveValue('');
-  await expect(page).toHaveURL(/&id=/);
-  const knownWebhookId = await page.getByLabel('Webhook ID', { exact: true }).inputValue();
-  await page.goBack();
-  await expect(page.getByLabel('Webhook ID', { exact: true })).toHaveValue('');
-  await page.goForward();
-  await expect(page.getByLabel('Webhook ID', { exact: true })).toHaveValue(knownWebhookId);
-
-  await confirmAction(page, 'Disable', 'Disable webhook?');
-  await confirmAction(page, 'Enable', 'Enable webhook?');
-  await confirmAction(page, 'Delete', 'Delete webhook?');
-  await page.getByRole('tab', { name: 'API Keys', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'API Keys', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  );
-  await page.getByRole('button', { name: 'Instance resources', exact: true }).click();
-  await expect(page).toHaveURL(/scope=admin/);
-  await expect(
-    page.getByRole('button', { name: 'Instance resources', exact: true })
-  ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Token name', { exact: true }).fill(`write-only-${Date.now()}`);
-  await dialog.getByLabel('Account ID', { exact: true }).fill(owner.id);
-  await expect(dialog.getByRole('checkbox')).toHaveCount(2);
-  const createdResponse = page.waitForResponse(
-    (response) => response.url().endsWith('/v1/api-keys') && response.request().method() === 'POST'
-  );
-  await dialog.getByRole('button', { name: 'Generate token', exact: true }).click();
-  const createdKey = await (await createdResponse).json();
-  await expect(page.getByLabel('API token', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByLabel('API key ID', { exact: true }).fill(createdKey.id);
-  await page.getByRole('button', { name: 'Revoke', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Revoke', exact: true }).click();
-  await expect(page.getByLabel('API key ID', { exact: true })).toHaveValue('');
-  expect(
-    (await request.get(`${api}/v1/me`, { headers: { 'api-key': createdKey.key } })).status()
-  ).toBe(401);
-  expect(forbiddenReads).toEqual([]);
+  const instance = page.getByRole('button', { name: 'Instance resources' });
+  await expect(instance).toHaveCount(0);
+  await page.goto('/developers?tab=webhooks&scope=admin');
+  await expect(page.getByRole('heading', { name: 'My webhooks' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create webhook' })).toBeVisible();
+  await expect(instance).toHaveCount(0);
+  await page.goto('/developers?tab=api-keys&scope=admin');
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible();
+  await expect(instance).toHaveCount(0);
+  expect(adminRequests).toEqual([]);
 });
 
 test('real HTTPS receiver verifies a test and a settled invoice from the dashboard', async ({

@@ -8,7 +8,6 @@ import {
   Box,
   Card,
   Link,
-  Alert,
   Stack,
   Table,
   Button,
@@ -42,7 +41,6 @@ import { TableNoData, TableHeadCustom, TablePaginationCustom } from 'src/compone
 
 import { WebhookForm } from './webhook-form';
 import { webhookHref } from './webhook-utils';
-import { WebhookActions } from './webhook-actions';
 import { WebhookDetails } from './webhook-details';
 import { DeliveryState } from './webhook-delivery-state';
 import { WebhookEventLabel } from './webhook-event-label';
@@ -66,14 +64,13 @@ function LatestDelivery({ isAdmin, row }: { isAdmin: boolean; row: WebhookSubscr
   );
 }
 
-type Props = { isAdmin: boolean; canRead: boolean; canWrite: boolean };
+type Props = { isAdmin: boolean; canWrite: boolean };
 
-export function WebhooksPanel({ isAdmin, canRead, canWrite }: Props) {
+export function WebhooksPanel({ isAdmin, canWrite }: Props) {
   const { t } = useTranslate();
   const router = useRouter();
   const params = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [knownId, setKnownId] = useState(params.get('id') ?? '');
   const id = params.get('id') ?? undefined;
   const walletId = params.get('wallet_id') ?? undefined;
   const closeDetails = () =>
@@ -85,7 +82,7 @@ export function WebhooksPanel({ isAdmin, canRead, canWrite }: Props) {
   return (
     <Stack spacing={3}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-        {id && canRead ? (
+        {id ? (
           <Button startIcon={<Iconify icon="eva:arrow-ios-back-fill" />} onClick={closeDetails}>
             {t('webhook.back')}
           </Button>
@@ -104,29 +101,7 @@ export function WebhooksPanel({ isAdmin, canRead, canWrite }: Props) {
           </Button>
         )}
       </Stack>
-      {!canRead ? (
-        <Card sx={{ p: 3 }}>
-          <Stack spacing={3}>
-            <Alert severity="info">{t('webhook.write_only')}</Alert>
-            <TextField
-              label={t('webhook.webhook_id')}
-              value={knownId}
-              onChange={(event) => setKnownId(event.target.value)}
-            />
-            {/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(knownId) && (
-              <WebhookActions
-                key={knownId}
-                isAdmin
-                id={knownId}
-                onDeleted={() => {
-                  setKnownId('');
-                  closeDetails();
-                }}
-              />
-            )}
-          </Stack>
-        </Card>
-      ) : id ? (
+      {id ? (
         <WebhookDetails
           key={`${id}-${isAdmin}`}
           isAdmin={isAdmin}
@@ -138,15 +113,8 @@ export function WebhooksPanel({ isAdmin, canRead, canWrite }: Props) {
       ) : (
         <WebhookList isAdmin={isAdmin} />
       )}
-      {creating && (
-        <WebhookForm
-          isAdmin={isAdmin}
-          onClose={() => setCreating(false)}
-          onCreated={(targetId, targetWallet) => {
-            setKnownId(targetId);
-            openDetails(targetId, targetWallet);
-          }}
-        />
+      {canWrite && creating && (
+        <WebhookForm isAdmin={isAdmin} onClose={() => setCreating(false)} onCreated={openDetails} />
       )}
     </Stack>
   );

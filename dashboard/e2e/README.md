@@ -30,8 +30,9 @@ yarn test:e2e:webhooks
 
 The suite starts a dashboard on **localhost:8180** and authenticates through the
 integration stack's real mock OAuth2 issuer. It exercises permissionless owners,
-read-only/write-only/read-write administrators, API-key regressions, filters,
-pagination, wallet selection, keyboard/mobile layout and failed/revoked sessions.
+personal access for write-only administrators, read-only and read/write instance
+access, API-key regressions, filters, pagination, wallet selection, keyboard/mobile
+layout and failed/revoked sessions.
 Only explicit error scenarios intercept requests to inject a 503 or 401. CRUD,
 authorization, persistence, queueing and diagnostics run against the real API.
 

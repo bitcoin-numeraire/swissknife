@@ -45,7 +45,7 @@ export function DevelopersView() {
   const canWrite = permissions.includes(
     tab === 'webhooks' ? Permission.WRITE_WEBHOOK : Permission.WRITE_API_KEY
   );
-  const isAdmin = params.get('scope') === 'admin' && (canRead || canWrite);
+  const isAdmin = canRead && params.get('scope') === 'admin';
   const navigate = (nextTab: string, admin: boolean) => {
     const next = new URLSearchParams({ tab: nextTab });
     if (admin) next.set('scope', 'admin');
@@ -111,7 +111,7 @@ export function DevelopersView() {
         </Grid>
         <Grid size={{ xs: 12, md: 9 }}>
           <Stack spacing={3}>
-            {(canRead || canWrite) && (
+            {canRead && (
               <ToggleButtonGroup
                 exclusive
                 value={isAdmin ? 'admin' : 'me'}
@@ -134,15 +134,10 @@ export function DevelopersView() {
                 <WebhooksPanel
                   key={params.get('id') ?? 'list'}
                   isAdmin={isAdmin}
-                  canRead={!isAdmin || canRead}
                   canWrite={!isAdmin || canWrite}
                 />
               ) : (
-                <ApiKeysPanel
-                  isAdmin={isAdmin}
-                  canRead={!isAdmin || canRead}
-                  canWrite={!isAdmin || canWrite}
-                />
+                <ApiKeysPanel isAdmin={isAdmin} canWrite={!isAdmin || canWrite} />
               )}
             </Box>
           </Stack>
