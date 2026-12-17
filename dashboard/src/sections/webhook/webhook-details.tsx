@@ -79,18 +79,22 @@ type Props = {
   onDeleted: VoidFunction;
 };
 
-// Delivery selection only changes the drawer. Avoid a route request racing a quick reopen.
-function selectDelivery(id?: string) {
-  const url = new URL(window.location.href);
-  if (id) url.searchParams.set('delivery', id);
-  else url.searchParams.delete('delivery');
-  window.history.replaceState(null, '', url);
-}
-
 export function WebhookDetails({ isAdmin, id, walletId, canWrite, onDeleted }: Props) {
   const { t } = useTranslate();
   const { data: subscription, error, isLoading } = useWebhook(isAdmin, id, walletId);
   const { accountName, walletName, canReadAccounts, canReadWallets } = useWebhookDirectory(isAdmin);
+  const params = useSearchParams();
+  const [selected, setSelected] = useState(params.get('delivery') ?? undefined);
+
+  // Commit the drawer change immediately, even when Next batches URL updates.
+  const selectDelivery = (delivery?: string) => {
+    setSelected(delivery);
+    const url = new URL(window.location.href);
+    if (delivery) url.searchParams.set('delivery', delivery);
+    else url.searchParams.delete('delivery');
+    window.history.replaceState(null, '', url);
+  };
+
   return (
     <Stack spacing={3}>
       {!subscription || error ? (
@@ -208,7 +212,13 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onDeleted }: P
               </>
             )}
           </Card>
-          <DeliveryList isAdmin={isAdmin} subscription={subscription} canWrite={canWrite} />
+          <DeliveryList
+            isAdmin={isAdmin}
+            subscription={subscription}
+            canWrite={canWrite}
+            selected={selected}
+            selectDelivery={selectDelivery}
+          />
           <WebhookGuide />
         </>
       )}
@@ -279,10 +289,14 @@ function DeliveryList({
   isAdmin,
   subscription,
   canWrite,
+  selected,
+  selectDelivery,
 }: {
   isAdmin: boolean;
   subscription: WebhookSubscription;
   canWrite: boolean;
+  selected?: string;
+  selectDelivery: (id?: string) => void;
 }) {
   const { t } = useTranslate();
   const params = useSearchParams();
@@ -293,7 +307,6 @@ function DeliveryList({
   const status = Object.values(WebhookDeliveryStatus).find(
     (value) => value === params.get('delivery_status')
   );
-  const selected = params.get('delivery') ?? undefined;
   const { data, error, isLoading } = useWebhookDeliveries(isAdmin, subscription, {
     limit: rows + 1,
     offset: page * rows,
