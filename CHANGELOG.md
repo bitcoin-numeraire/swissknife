@@ -10,12 +10,18 @@ release notes when a tag is published.
 
 ### Added
 
+- Developers dashboard with personal and administrative API-key and webhook
+  management, one-time signing secrets, delivery diagnostics, signed test events,
+  and bounded manual redelivery
+  ([#359](https://github.com/bitcoin-numeraire/swissknife/issues/359)).
 - Signed wallet webhooks with personal and administrative subscription management,
   durable delivery history, bounded retries, and signing-secret rotation
   ([#130](https://github.com/bitcoin-numeraire/swissknife/issues/130)).
 
 ### Fixed
 
+- Hide administrative dashboard actions without matching read and write access
+  and skip unauthorized requests when opening admin pages directly.
 - Replay queued Core Lightning invoice updates so settlements reach wallets and
   integrations after a listener interruption.
 

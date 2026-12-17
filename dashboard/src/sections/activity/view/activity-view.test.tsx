@@ -11,6 +11,8 @@ import { Permission } from 'src/lib/swissknife';
 import { createTheme } from 'src/theme/create-theme';
 import { client } from 'src/lib/swissknife/client.gen';
 
+import { AuthContext } from 'src/auth/context/auth-context';
+
 import { ActivityView, AdminTransactionsView } from './activity-view';
 
 const mocks = vi.hoisted(() => ({
@@ -36,9 +38,6 @@ vi.mock('src/locales', () => ({
       options?.count === undefined ? key : `${key}:${options.count}`,
   }),
   formatNumberLocale: () => 'en-US',
-}));
-vi.mock('src/auth/hooks', () => ({
-  useAuthContext: () => ({ user: { permissions: mocks.permissions } }),
 }));
 vi.mock('src/components/settings', () => ({
   useSettingsContext: () => ({ state: { currency: 'USD', displayUnit: 'sats' } }),
@@ -129,14 +128,26 @@ function requests() {
     };
   });
 }
-function renderView(wallet = false) {
-  return render(
+function viewWithProviders(wallet = false) {
+  return (
     <ThemeProvider theme={createTheme()}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
-        {wallet ? <ActivityView /> : <AdminTransactionsView />}
+        <AuthContext.Provider
+          value={{
+            user: { permissions: mocks.permissions },
+            loading: false,
+            authenticated: true,
+            unauthenticated: false,
+          }}
+        >
+          {wallet ? <ActivityView /> : <AdminTransactionsView />}
+        </AuthContext.Provider>
       </LocalizationProvider>
     </ThemeProvider>
   );
+}
+function renderView(wallet = false) {
+  return render(viewWithProviders(wallet));
 }
 function selectRow(description: string) {
   fireEvent.click(
@@ -160,6 +171,7 @@ beforeEach(() => {
     Permission.READ_TRANSACTION,
     Permission.WRITE_TRANSACTION,
     Permission.READ_ACCOUNT,
+    Permission.READ_WALLET,
   ];
   mocks.invoices = [
     invoice,
@@ -256,13 +268,7 @@ describe('administrative transactions', () => {
     expect(requests()[0].query.ids.split(',')).toHaveLength(30);
     expect(fetcher).toHaveBeenCalledOnce();
     mocks.invoices = [invoice];
-    view.rerender(
-      <ThemeProvider theme={createTheme()}>
-        <LocalizationProvider dateAdapter={AdapterDayjs}>
-          <AdminTransactionsView />
-        </LocalizationProvider>
-      </ThemeProvider>
-    );
+    view.rerender(viewWithProviders());
     expect(screen.getByRole('row', { name: /Selected invoice/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Go to previous page' })).toBeDisabled();
   });
@@ -308,6 +314,13 @@ describe('administrative transactions', () => {
     expect(screen.getByText('1 selected')).toBeVisible();
   });
 
+  it('denies write-only access before fetching ownership metadata', () => {
+    mocks.permissions = [Permission.WRITE_TRANSACTION, Permission.READ_ACCOUNT];
+    renderView();
+    expect(screen.getByText('Permission denied')).toBeInTheDocument();
+    expect(mocks.listAccounts).toHaveBeenCalledWith(false);
+  });
+
   it('does not offer deletion or request accounts without the corresponding permissions', () => {
     mocks.permissions = [Permission.READ_TRANSACTION];
     renderView();
@@ -317,7 +330,8 @@ describe('administrative transactions', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'clean' })).toBeDisabled();
     expect(mocks.listAccounts).toHaveBeenCalledWith(false);
-    expect(screen.getAllByRole('link', { name: 'wallet-treasury' })).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'wallet-treasury' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('wallet-treasury')).toHaveLength(2);
   });
 
   it('keeps transactions accessible if ownership metadata cannot be loaded', () => {

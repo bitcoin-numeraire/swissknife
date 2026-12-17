@@ -86,11 +86,13 @@ const receiveInvoice = {
   ln_invoice: { bolt11: 'lnbcrt10u-test-request' },
 } as Invoice;
 
-function renderReceiveDrawer() {
+function renderReceiveDrawer(fixedPayload?: 'lightning' | 'onchain') {
   return render(
     <ThemeProvider theme={createTheme()}>
       <ReceiveMoneyDrawer
         open
+        isAdmin={!!fixedPayload}
+        fixedPayload={fixedPayload}
         walletId="wallet-1"
         fiatPrices={{ USD: 100_000 }}
         onClose={vi.fn()}
@@ -129,6 +131,16 @@ describe('ReceiveMoneyDrawer request coherence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(newWalletInvoice).mockResolvedValue(invoiceResponse());
+  });
+
+  it.each(['lightning', 'onchain'] as const)('limits a single-mode admin to %s', (mode) => {
+    renderReceiveDrawer(mode);
+    expect(screen.queryByText('receive_money.display_mode')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'receive_money.unified' })).not.toBeInTheDocument();
+    const invoice = screen.queryByRole('button', { name: 'receive_money.generate_invoice' });
+    const address = screen.queryByRole('button', { name: 'receive_money.prepare_address' });
+    expect(mode === 'lightning' ? invoice : address).toBeInTheDocument();
+    expect(mode === 'lightning' ? address : invoice).not.toBeInTheDocument();
   });
 
   it('hides the generated QR and copy/share payload after the amount changes', async () => {

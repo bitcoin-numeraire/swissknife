@@ -39,7 +39,6 @@ const ICONS = {
   identity: iconify('solar:user-rounded-bold-duotone'),
   accounts: iconify('solar:users-group-two-rounded-bold-duotone'),
   policy: iconify('solar:shield-keyhole-bold-duotone'),
-  webhooks: iconify('solar:programming-bold-duotone'),
   adminWallets: iconify('solar:safe-square-bold-duotone'),
 };
 
@@ -47,7 +46,7 @@ const ICONS = {
 
 // Swissknife-specific: nav items carry the API permissions required to view
 // them (consumed by the searchbar permission filtering).
-export type DashboardNavFlag = 'agents' | 'policy' | 'webhooks' | 'l402';
+export type DashboardNavFlag = 'agents' | 'policy' | 'l402';
 
 export type NavItemWithPermissions = NavItemDataProps & {
   permissions?: string[];
@@ -168,8 +167,8 @@ export const navData: Array<NavGroupWithPermissions> = [
     subheader: 'build',
     items: [
       {
-        title: 'api_keys',
-        path: paths.build.apiKeys,
+        title: 'developers.title',
+        path: paths.build.developers,
         icon: ICONS.apiKeys,
         modes: 'all',
       },
@@ -180,14 +179,6 @@ export const navData: Array<NavGroupWithPermissions> = [
         permissions: [Permission.READ_API_KEY, Permission.READ_WALLET],
         modes: ['server', 'agent'],
         flag: 'agents',
-      },
-      {
-        title: 'webhooks',
-        path: paths.build.apiKeys,
-        icon: ICONS.webhooks,
-        permissions: [Permission.READ_API_KEY],
-        modes: ['server', 'agent'],
-        flag: 'webhooks',
       },
     ],
   },

@@ -1,13 +1,16 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 
-import { getPayment, listPayments, OrderDirection } from 'src/lib/swissknife';
+import { Permission, getPayment, listPayments, OrderDirection } from 'src/lib/swissknife';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { endpointKeys } from './keys';
 
 // ----------------------------------------------------------------------
 
 export function useListPayments(limit?: number, offset?: number) {
+  const canRead = useHasPermissions(Permission.READ_TRANSACTION);
   const fetcher = async () => {
     const { data, error } = await listPayments({
       query: { limit, offset, order_direction: OrderDirection.DESC },
@@ -19,7 +22,10 @@ export function useListPayments(limit?: number, offset?: number) {
     return data;
   };
 
-  const { data, error, isLoading, isValidating } = useSWR(endpointKeys.payments.list, fetcher);
+  const { data, error, isLoading, isValidating } = useSWR(
+    canRead ? endpointKeys.payments.list : null,
+    fetcher
+  );
 
   return useMemo(
     () => ({
@@ -33,6 +39,7 @@ export function useListPayments(limit?: number, offset?: number) {
 }
 
 export function useGetPayment(id: string) {
+  const canRead = useHasPermissions(Permission.READ_TRANSACTION);
   const fetcher = async () => {
     const { data, error } = await getPayment({ path: { id } });
     if (error) {
@@ -42,7 +49,10 @@ export function useGetPayment(id: string) {
     return data;
   };
 
-  const { data, error, isLoading, isValidating } = useSWR(endpointKeys.payments.get, fetcher);
+  const { data, error, isLoading, isValidating } = useSWR(
+    canRead ? endpointKeys.payments.get : null,
+    fetcher
+  );
 
   return {
     payment: data,

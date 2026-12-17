@@ -38,6 +38,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { paths } from 'src/routes/paths';
 import { useRouter, useSearchParams } from 'src/routes/hooks';
 
+import { compactId } from 'src/utils/format-string';
 import { composeBip21 } from 'src/utils/bitcoin-request';
 import { shouldFail, handleActionError } from 'src/utils/errors';
 import { fDate, fTime, fIsAfter, fIsBetween } from 'src/utils/format-time';
@@ -91,8 +92,7 @@ import { TransactionTableToolbar } from 'src/sections/transaction/transaction-ta
 import { TransactionTableFiltersResult } from 'src/sections/transaction/transaction-table-filters-result';
 
 import { RoleBasedGuard } from 'src/auth/guard';
-import { useAuthContext } from 'src/auth/hooks';
-import { hasAllPermissions } from 'src/auth/permissions';
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { TransactionType } from 'src/types/transaction';
 
@@ -116,10 +116,6 @@ type ActivityRow = ITransaction & {
 };
 
 const fallbackFiatPrices: IFiatPrices = { USD: 0, EUR: 0, CHF: 0 };
-
-function compactId(id: string) {
-  return id.length > 20 ? `${id.slice(0, 8)}...${id.slice(-6)}` : id;
-}
 
 type ActivityTab = {
   title: string;
@@ -412,8 +408,7 @@ function AdminActivityLedger({
   initialWalletId?: string | null;
   route?: ActivityRoute;
 }) {
-  const { user } = useAuthContext();
-  const canReadAccounts = hasAllPermissions([Permission.READ_ACCOUNT], user?.permissions);
+  const canReadAccounts = useHasPermissions(Permission.READ_TRANSACTION, Permission.READ_ACCOUNT);
   const { accounts, accountsError } = useListAccounts(canReadAccounts);
   const { invoices, invoicesLoading, invoicesError } = useListInvoices();
   const { payments, paymentsLoading, paymentsError } = useListPayments();
@@ -479,8 +474,7 @@ function ActivityLedger({
 }) {
   const { t } = useTranslate();
   const theme = useTheme();
-  const { user } = useAuthContext();
-  const canWriteTransactions = hasAllPermissions([Permission.WRITE_TRANSACTION], user?.permissions);
+  const canWriteTransactions = useHasPermissions(Permission.WRITE_TRANSACTION);
   const router = useRouter();
   const table = useTable({
     defaultOrder: 'desc',
@@ -1018,6 +1012,7 @@ function ActivityTableRow({
   onDeleteRow: () => Promise<void>;
 }) {
   const { t } = useTranslate();
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const router = useRouter();
   const popover = usePopover();
   const confirm = useBoolean();
@@ -1100,14 +1095,18 @@ function ActivityTableRow({
               <ListItemText
                 sx={{ maxWidth: 180 }}
                 primary={
-                  <Link
-                    color="inherit"
-                    href={paths.admin.wallet(row.wallet_id)}
-                    onClick={(event) => event.stopPropagation()}
-                    title={`${row.wallet_label} (${row.wallet_id})`}
-                  >
-                    {row.wallet_label}
-                  </Link>
+                  canReadWallets ? (
+                    <Link
+                      color="inherit"
+                      href={paths.admin.wallet(row.wallet_id)}
+                      onClick={(event) => event.stopPropagation()}
+                      title={`${row.wallet_label} (${row.wallet_id})`}
+                    >
+                      {row.wallet_label}
+                    </Link>
+                  ) : (
+                    row.wallet_label
+                  )
                 }
                 secondary={
                   row.owner

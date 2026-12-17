@@ -7,13 +7,11 @@ import { m } from 'framer-motion';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 
-import { CONFIG } from 'src/global-config';
 import { ForbiddenIllustration } from 'src/assets/illustrations';
 
 import { varBounce, MotionContainer } from 'src/components/animate';
 
-import { useAuthContext } from '../hooks';
-import { hasAllPermissions } from '../permissions';
+import { useHasPermissions } from '../hooks';
 
 // ----------------------------------------------------------------------
 
@@ -25,13 +23,9 @@ export type RoleBasedGuardProp = {
 };
 
 export function RoleBasedGuard({ sx, children, hasContent, permissions }: RoleBasedGuardProp) {
-  const { user } = useAuthContext();
+  const allowed = useHasPermissions(...(permissions ?? []));
 
-  if (CONFIG.auth.skip) {
-    return <> {children} </>;
-  }
-
-  if (typeof permissions !== 'undefined' && !hasAllPermissions(permissions, user?.permissions)) {
+  if (!allowed) {
     return hasContent ? (
       <Container
         component={MotionContainer}

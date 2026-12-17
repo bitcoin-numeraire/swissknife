@@ -1,14 +1,17 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 
-import { listAccounts, getAccountById } from 'src/lib/swissknife';
+import { Permission, listAccounts, getAccountById } from 'src/lib/swissknife';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { endpointKeys } from './keys';
 
 // ----------------------------------------------------------------------
 
 export function useListAccounts(enabled = true) {
-  const result = useSWR(enabled ? endpointKeys.accounts.list : null, () =>
+  const canRead = useHasPermissions(Permission.READ_ACCOUNT);
+  const result = useSWR(enabled && canRead ? endpointKeys.accounts.list : null, () =>
     listAccounts<true>({ throwOnError: true })
   );
 
@@ -24,7 +27,8 @@ export function useListAccounts(enabled = true) {
 }
 
 export function useGetAccount(id: string) {
-  const result = useSWR(endpointKeys.accounts.get(id), () =>
+  const canRead = useHasPermissions(Permission.READ_ACCOUNT);
+  const result = useSWR(canRead ? endpointKeys.accounts.get(id) : null, () =>
     getAccountById<true>({ path: { id } })
   );
 

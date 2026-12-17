@@ -22,10 +22,13 @@ import {
 } from 'src/utils/bitcoin-explorer';
 
 import { useTranslate } from 'src/locales';
+import { Permission } from 'src/lib/swissknife';
 
 import { Iconify } from 'src/components/iconify';
 import { CopyButton } from 'src/components/copy';
 import { SatsWithIcon } from 'src/components/bitcoin';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { TransactionType } from 'src/types/transaction';
 
@@ -55,6 +58,7 @@ function ambossNodeUrl(pubkey?: string | null) {
 
 export function InvoiceDetails({ invoice, isAdmin }: Props) {
   const { t } = useTranslate();
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const bolt11 = invoice.ln_invoice?.bolt11;
   const methodLabel = getLedgerLabel(invoice.ledger, t);
   const isOnchain = invoice.ledger === 'Onchain';
@@ -337,7 +341,7 @@ export function InvoiceDetails({ invoice, isAdmin }: Props) {
                 label={t('transaction_details.wallet_id')}
                 value={invoice.wallet_id}
                 copyValue={invoice.wallet_id}
-                href={isAdmin ? paths.admin.wallet(invoice.wallet_id) : undefined}
+                href={isAdmin && canReadWallets ? paths.admin.wallet(invoice.wallet_id) : undefined}
                 hrefLabel={t('accounts_view.open_wallet')}
                 targetBlank={false}
                 mono

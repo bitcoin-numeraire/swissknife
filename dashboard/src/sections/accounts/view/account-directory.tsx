@@ -22,6 +22,7 @@ import { paths } from 'src/routes/paths';
 
 import { fDate } from 'src/utils/format-time';
 import { shouldFail } from 'src/utils/errors';
+import { compactId } from 'src/utils/format-string';
 
 import { useTranslate } from 'src/locales';
 import { Permission } from 'src/lib/swissknife';
@@ -38,6 +39,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useTable, TablePaginationCustom } from 'src/components/table';
 
 import { RoleBasedGuard } from 'src/auth/guard';
+import { useHasPermissions } from 'src/auth/hooks';
 
 // ----------------------------------------------------------------------
 
@@ -69,10 +71,6 @@ export function accountMatchesSearch(account: Account, wallets: Wallet[], query:
 
 function accountName(account: Account) {
   return account.display_name || account.identity?.subject || account.id;
-}
-
-function compactId(id: string) {
-  return id.length > 20 ? `${id.slice(0, 8)}...${id.slice(-6)}` : id;
 }
 
 function sortAccounts(accounts: Account[], sort: AccountSort) {
@@ -363,6 +361,7 @@ function DirectoryControls({
 
 function AccountCard({ account }: { account: Account }) {
   const { t } = useTranslate();
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const wallets = account.wallets.slice(0, 3);
   const remainingWallets = account.wallets.length - wallets.length;
 
@@ -412,8 +411,8 @@ function AccountCard({ account }: { account: Account }) {
             wallets.map((wallet) => (
               <Box
                 key={wallet.id}
-                component="a"
-                href={paths.admin.wallet(wallet.id)}
+                component={canReadWallets ? 'a' : 'div'}
+                href={canReadWallets ? paths.admin.wallet(wallet.id) : undefined}
                 sx={(theme) => ({
                   p: 1.25,
                   gap: 1,
@@ -424,7 +423,7 @@ function AccountCard({ account }: { account: Account }) {
                   textDecoration: 'none',
                   bgcolor: 'background.neutral',
                   border: `1px solid ${theme.vars.palette.divider}`,
-                  '&:hover': { bgcolor: 'action.hover' },
+                  '&:hover': canReadWallets ? { bgcolor: 'action.hover' } : undefined,
                 })}
               >
                 <Stack sx={{ minWidth: 0, flex: 1 }}>
@@ -436,7 +435,9 @@ function AccountCard({ account }: { account: Account }) {
                   </Typography>
                 </Stack>
                 <SatsWithIcon amountMSats={wallet.balance.available_msat} variant="body2" />
-                <Iconify icon="eva:arrow-ios-forward-fill" sx={{ color: 'text.disabled' }} />
+                {canReadWallets && (
+                  <Iconify icon="eva:arrow-ios-forward-fill" sx={{ color: 'text.disabled' }} />
+                )}
               </Box>
             ))
           ) : (

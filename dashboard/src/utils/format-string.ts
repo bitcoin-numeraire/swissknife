@@ -14,3 +14,7 @@ export function truncateText(text?: string | null, maxLength: number = 30) {
   }
   return `${text.substring(0, maxLength)}...`;
 }
+
+export function compactId(id: string) {
+  return id.length > 20 ? `${id.slice(0, 8)}...${id.slice(-6)}` : id;
+}

@@ -4,7 +4,7 @@ import type { LabelColor } from 'src/components/label';
 import type { ITransaction } from 'src/types/transaction';
 import type { Invoice, Payment } from 'src/lib/swissknife';
 
-import { useBoolean, useCopyToClipboard } from 'minimal-shared/hooks';
+import { useBoolean } from 'minimal-shared/hooks';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -12,7 +12,6 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
 import Divider from '@mui/material/Divider';
-import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 
@@ -24,10 +23,10 @@ import { txidFromOutpoint, bitcoinTransactionExplorerUrl } from 'src/utils/bitco
 import { useTranslate } from 'src/locales';
 
 import { Label } from 'src/components/label';
-import { toast } from 'src/components/snackbar';
 import { Iconify } from 'src/components/iconify';
 import { SatsWithIcon } from 'src/components/bitcoin';
 import { ConfirmDialog } from 'src/components/custom-dialog';
+import { QuickDrawerRow, QuickDrawerCopyRow } from 'src/components/quick-drawer/quick-drawer-row';
 
 import { TransactionType } from 'src/types/transaction';
 
@@ -357,97 +356,5 @@ function QuickDrawerMetric({
         />
       )}
     </Box>
-  );
-}
-
-function QuickDrawerRow({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value?: string | null;
-  mono?: boolean;
-}) {
-  if (!value) return null;
-
-  return (
-    <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'space-between', minWidth: 0 }}>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          maxWidth: '68%',
-          textAlign: 'right',
-          wordBreak: 'break-word',
-          fontFamily: mono ? 'monospace' : undefined,
-        }}
-      >
-        {value}
-      </Typography>
-    </Stack>
-  );
-}
-
-function QuickDrawerCopyRow({
-  label,
-  value,
-  copyValue,
-  copyLabel,
-}: {
-  label: string;
-  value: string;
-  copyValue: string;
-  copyLabel: string;
-}) {
-  const { t } = useTranslate();
-  const { copy } = useCopyToClipboard();
-
-  const handleCopy = async () => {
-    if (await copy(copyValue)) {
-      toast.success(t('copied_to_clipboard'));
-    }
-  };
-
-  return (
-    <ButtonBase
-      type="button"
-      title={copyLabel}
-      aria-label={copyLabel}
-      onClick={handleCopy}
-      sx={[
-        (theme) => ({
-          py: 0.5,
-          gap: 1.5,
-          width: 1,
-          display: 'flex',
-          minWidth: 0,
-          borderRadius: 0.75,
-          textAlign: 'left',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          transition: theme.transitions.create('background-color'),
-          '&:hover': {
-            bgcolor: 'action.hover',
-          },
-        }),
-      ]}
-    >
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
-        <Typography
-          variant="body2"
-          sx={{ typography: 'caption', fontFamily: 'monospace', color: 'text.primary' }}
-          noWrap
-        >
-          {value}
-        </Typography>
-        <Iconify icon="eva:copy-fill" width={16} sx={{ flexShrink: 0, color: 'text.disabled' }} />
-      </Stack>
-    </ButtonBase>
   );
 }

@@ -65,6 +65,7 @@ import {
 } from 'src/components/table';
 
 import { RoleBasedGuard } from 'src/auth/guard';
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { WalletDetailsView } from './wallet-details-view';
 
@@ -192,14 +193,16 @@ function WalletActions({ wallet }: { wallet: WalletOverview }) {
             <Iconify icon="solar:eye-bold" />
             {t('view')}
           </MenuItem>
-          <MenuItem
-            component={RouterLink}
-            href={paths.admin.account(wallet.account_id)}
-            onClick={popover.onClose}
-          >
-            <Iconify icon="solar:users-group-two-rounded-bold-duotone" />
-            {t('accounts_view.account')}
-          </MenuItem>
+          <RoleBasedGuard permissions={[Permission.READ_ACCOUNT]}>
+            <MenuItem
+              component={RouterLink}
+              href={paths.admin.account(wallet.account_id)}
+              onClick={popover.onClose}
+            >
+              <Iconify icon="solar:users-group-two-rounded-bold-duotone" />
+              {t('accounts_view.account')}
+            </MenuItem>
+          </RoleBasedGuard>
 
           <CopyMenuItem value={wallet.id} title={t('wallets_view.copy_wallet_id')} />
 
@@ -249,6 +252,8 @@ export function WalletsView() {
 }
 
 function WalletsDirectoryView() {
+  const canReadAccounts = useHasPermissions(Permission.READ_ACCOUNT);
+  const canReadTransactions = useHasPermissions(Permission.READ_TRANSACTION);
   const { t } = useTranslate();
   const theme = useTheme();
   const table = useTable({ defaultRowsPerPage: 25 });
@@ -483,23 +488,27 @@ function WalletsDirectoryView() {
                               </Stack>
                             </TableCell>
                             <TableCell>
-                              <Link
-                                component={RouterLink}
-                                href={paths.admin.account(wallet.account_id)}
-                                color="inherit"
-                                underline="hover"
-                                sx={{
-                                  maxWidth: 1,
-                                  display: 'block',
-                                  overflow: 'hidden',
-                                  whiteSpace: 'nowrap',
-                                  fontFamily: 'monospace',
-                                  textOverflow: 'ellipsis',
-                                  typography: 'body2',
-                                }}
-                              >
-                                {compactId(wallet.account_id)}
-                              </Link>
+                              {canReadAccounts ? (
+                                <Link
+                                  component={RouterLink}
+                                  href={paths.admin.account(wallet.account_id)}
+                                  color="inherit"
+                                  underline="hover"
+                                  sx={{
+                                    maxWidth: 1,
+                                    display: 'block',
+                                    overflow: 'hidden',
+                                    whiteSpace: 'nowrap',
+                                    fontFamily: 'monospace',
+                                    textOverflow: 'ellipsis',
+                                    typography: 'body2',
+                                  }}
+                                >
+                                  {compactId(wallet.account_id)}
+                                </Link>
+                              ) : (
+                                compactId(wallet.account_id)
+                              )}
                             </TableCell>
                             <TableCell>
                               <Stack spacing={0.25}>
@@ -530,15 +539,19 @@ function WalletsDirectoryView() {
                               </Stack>
                             </TableCell>
                             <TableCell>
-                              <Link
-                                component={RouterLink}
-                                href={paths.admin.walletTransactions(wallet.id)}
-                                color="inherit"
-                                underline="hover"
-                                sx={{ typography: 'body2' }}
-                              >
-                                {t('wallets_view.activity_count', { count: activity })}
-                              </Link>
+                              {canReadTransactions ? (
+                                <Link
+                                  component={RouterLink}
+                                  href={paths.admin.walletTransactions(wallet.id)}
+                                  color="inherit"
+                                  underline="hover"
+                                  sx={{ typography: 'body2' }}
+                                >
+                                  {t('wallets_view.activity_count', { count: activity })}
+                                </Link>
+                              ) : (
+                                t('wallets_view.activity_count', { count: activity })
+                              )}
                             </TableCell>
                             <TableCell>{fDate(wallet.created_at)}</TableCell>
                             <TableCell align="right" sx={{ px: 1 }}>

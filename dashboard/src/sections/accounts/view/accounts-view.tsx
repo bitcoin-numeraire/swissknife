@@ -28,6 +28,7 @@ import { useRouter, useSearchParams } from 'src/routes/hooks';
 import { fDate } from 'src/utils/format-time';
 import { fSats } from 'src/utils/format-number';
 import { displayLnAddress } from 'src/utils/lnurl';
+import { compactId } from 'src/utils/format-string';
 import { shouldFail, handleActionError } from 'src/utils/errors';
 
 import { CONFIG } from 'src/global-config';
@@ -74,10 +75,6 @@ export { accountMatchesSearch } from './account-directory';
 
 function accountName(account: Account) {
   return account.display_name || account.identity?.subject || account.id;
-}
-
-function compactId(id: string) {
-  return id.length > 20 ? `${id.slice(0, 8)}...${id.slice(-6)}` : id;
 }
 
 function formatDashboardSettings(value: unknown) {
@@ -199,15 +196,17 @@ function AccountWalletCard({ wallet }: { wallet: Wallet }) {
           </Stack>
         </Stack>
 
-        <Button
-          href={paths.admin.wallet(wallet.id)}
-          color="inherit"
-          variant="soft"
-          endIcon={<Iconify icon="eva:arrow-ios-forward-fill" />}
-          sx={{ mt: 'auto' }}
-        >
-          {t('details')}
-        </Button>
+        <RoleBasedGuard permissions={[Permission.READ_WALLET]}>
+          <Button
+            href={paths.admin.wallet(wallet.id)}
+            color="inherit"
+            variant="soft"
+            endIcon={<Iconify icon="eva:arrow-ios-forward-fill" />}
+            sx={{ mt: 'auto' }}
+          >
+            {t('details')}
+          </Button>
+        </RoleBasedGuard>
       </Stack>
     </Card>
   );
@@ -497,7 +496,7 @@ function AccountDetailsView({ id }: { id: string }) {
                   <Typography variant="h6">
                     {t('accounts_view.wallets_title', { count: accountWallets.length })}
                   </Typography>
-                  <RoleBasedGuard permissions={[Permission.WRITE_WALLET]}>
+                  <RoleBasedGuard permissions={[Permission.READ_WALLET, Permission.WRITE_WALLET]}>
                     <Button
                       size="small"
                       variant="contained"

@@ -133,7 +133,8 @@ jobs:
           cache-from: type=gha,scope=rust-planner-${{ matrix.platform }}
           cache-to: type=gha,scope=rust-planner-${{ matrix.platform }},mode=max
 
-  dashboard:
+  dashboard-checks:
+    name: Dashboard checks and mock OAuth2 sign-in
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -176,6 +177,82 @@ jobs:
 
       - name: Run build
         run: yarn build
+
+  # One real API configuration exercises the browser contract. The backend
+  # workflow covers the provider/database matrix independently.
+  dashboard-e2e:
+    name: Dashboard E2E (Chromium, real API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ITEST_PROJECT: swissknife-dashboard-e2e
+      NODE_OPTIONS: --max-old-space-size=4096
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.100.0
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2.9.3
+
+      - name: Build SwissKnife API
+        run: cargo build --locked --features itest --bin swissknife
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
+
+      - name: Install dashboard dependencies and Chromium
+        working-directory: ./dashboard
+        run: |
+          corepack enable
+          yarn install --immutable
+          yarn playwright install --with-deps chromium
+
+      - name: Start regtest and OAuth2
+        run: make itest-up
+
+      - name: Run Developers tests against SwissKnife (LND gRPC, SQLite)
+        env:
+          RUN_MODE: itest
+          SWISSKNIFE_AUTH_PROVIDER: oauth2
+          SWISSKNIFE_OAUTH2__DOMAIN: http://127.0.0.1:8090/default
+          SWISSKNIFE_OAUTH2__AUDIENCE: https://swissknife.itest/api
+          SWISSKNIFE_LN_PROVIDER: lnd_grpc
+          SWISSKNIFE_WEB__ADDR: 127.0.0.1:21993
+          SWISSKNIFE_HOST: http://127.0.0.1:21993
+          SWISSKNIFE_DATABASE__URL: sqlite://${{ runner.temp }}/dashboard-webhooks.db?mode=rwc
+        run: |
+          export SWISSKNIFE_ITEST_COMPOSE_PROJECT="$ITEST_PROJECT"
+          target/debug/swissknife > "$RUNNER_TEMP/dashboard-backend.log" 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:21993/v1/system/setup > /dev/null
+          cd dashboard
+          yarn test:e2e:webhooks
+
+      - name: Stop dependencies
+        if: always()
+        run: make itest-down
+
+  # Keep the required dashboard check stable while allowing independent reruns.
+  dashboard:
+    needs: [dashboard-checks, dashboard-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both dashboard jobs
+        run: |
+          test "${{ needs.dashboard-checks.result }}" = success
+          test "${{ needs.dashboard-e2e.result }}" = success
 
   audit:
     runs-on: ubuntu-latest

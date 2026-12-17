@@ -14,12 +14,14 @@ import { handleActionError } from 'src/utils/errors';
 import { txidFromOutpoint, bitcoinTransactionExplorerUrl } from 'src/utils/bitcoin-explorer';
 
 import { useTranslate } from 'src/locales';
-import { deleteInvoice, deletePayment } from 'src/lib/swissknife';
+import { Permission, deleteInvoice, deletePayment } from 'src/lib/swissknife';
 
 import { toast } from 'src/components/snackbar';
 import { Iconify } from 'src/components/iconify';
 import { CopyButton } from 'src/components/copy';
 import { DeleteButton } from 'src/components/delete';
+
+import { RoleBasedGuard } from 'src/auth/guard';
 
 import { TransactionType } from 'src/types/transaction';
 
@@ -108,7 +110,11 @@ export function TransactionToolbar({ transaction, transactionType, isAdmin }: Pr
           </IconButton>
         </Tooltip>
 
-        {isAdmin && <DeleteButton id={transaction.id} onDelete={onDelete} />}
+        {isAdmin && (
+          <RoleBasedGuard permissions={[Permission.WRITE_TRANSACTION]}>
+            <DeleteButton id={transaction.id} onDelete={onDelete} />
+          </RoleBasedGuard>
+        )}
       </Stack>
     </Stack>
   );

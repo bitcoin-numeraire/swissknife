@@ -27,7 +27,6 @@ import { shouldFail, handleActionError } from 'src/utils/errors';
 import { compactBitcoinAddress } from 'src/utils/bitcoin-request';
 import { bitcoinAddressExplorerUrl } from 'src/utils/bitcoin-explorer';
 
-import { CONFIG } from 'src/global-config';
 import { useTranslate } from 'src/locales';
 import { endpointKeys } from 'src/actions/keys';
 import { useGetWallet } from 'src/actions/wallet';
@@ -55,9 +54,8 @@ import {
   formatDateTime,
 } from 'src/sections/transaction/transaction-detail-common';
 
-import { useAuthContext } from 'src/auth/hooks';
 import { RoleBasedGuard } from 'src/auth/guard';
-import { hasAllPermissions } from 'src/auth/permissions';
+import { useHasPermissions } from 'src/auth/hooks';
 
 // ----------------------------------------------------------------------
 
@@ -203,6 +201,7 @@ function BitcoinAddressRow({ address }: { address: BtcAddress }) {
 
 function RecentTransactionRow({ transaction }: { transaction: WalletTransaction }) {
   const { t } = useTranslate();
+  const canReadTransactions = useHasPermissions(Permission.READ_TRANSACTION);
   const isPayment = transaction.kind === 'payment';
   const detailHref = isPayment
     ? paths.admin.transactionPaymentDetail(transaction.id)
@@ -212,7 +211,8 @@ function RecentTransactionRow({ transaction }: { transaction: WalletTransaction 
   return (
     <Button
       fullWidth
-      href={detailHref}
+      href={canReadTransactions ? detailHref : undefined}
+      disabled={!canReadTransactions}
       color="inherit"
       sx={{
         p: 0,
@@ -221,6 +221,7 @@ function RecentTransactionRow({ transaction }: { transaction: WalletTransaction 
         borderRadius: 1,
         bgcolor: 'background.neutral',
         '&:hover': { bgcolor: 'action.hover' },
+        '&.Mui-disabled': { color: 'inherit' },
       }}
     >
       <Stack
@@ -273,19 +274,26 @@ function RecentTransactionRow({ transaction }: { transaction: WalletTransaction 
 export function WalletDetailsView({ id }: Props) {
   const { t } = useTranslate();
   const router = useRouter();
-  const { user } = useAuthContext();
   const newPayment = useBoolean();
   const newInvoice = useBoolean();
   const newLnAddress = useBoolean();
   const newBtcAddress = useBoolean();
   const confirmDelete = useBoolean();
   const isDeleting = useBoolean();
-  const canReadLnAddresses =
-    CONFIG.auth.skip || hasAllPermissions([Permission.READ_LN_ADDRESS], user?.permissions);
-  const canWriteLnAddresses =
-    CONFIG.auth.skip || hasAllPermissions([Permission.WRITE_LN_ADDRESS], user?.permissions);
-  const canWriteBtcAddresses =
-    CONFIG.auth.skip || hasAllPermissions([Permission.WRITE_BTC_ADDRESS], user?.permissions);
+  const canReadAccounts = useHasPermissions(Permission.READ_ACCOUNT);
+  const canReadLnAddresses = useHasPermissions(Permission.READ_LN_ADDRESS);
+  const canWriteLnAddresses = useHasPermissions(
+    Permission.READ_LN_ADDRESS,
+    Permission.WRITE_LN_ADDRESS
+  );
+  const canWriteBtcAddresses = useHasPermissions(
+    Permission.READ_BTC_ADDRESS,
+    Permission.WRITE_BTC_ADDRESS
+  );
+  const canWriteTransactions = useHasPermissions(
+    Permission.READ_TRANSACTION,
+    Permission.WRITE_TRANSACTION
+  );
   const { wallet, walletLoading, walletError } = useGetWallet(id);
   const { fiatPrices } = useFetchFiatPrices();
 
@@ -337,23 +345,25 @@ export function WalletDetailsView({ id }: Props) {
               ]}
               action={
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                  <RoleBasedGuard permissions={[Permission.WRITE_TRANSACTION]}>
-                    <Button
-                      color="inherit"
-                      variant="outlined"
-                      onClick={newPayment.onTrue}
-                      startIcon={<Iconify icon="eva:diagonal-arrow-right-up-fill" />}
-                    >
-                      {t('wallet_table_row.new_payment')}
-                    </Button>
-                    <Button
-                      variant="contained"
-                      onClick={newInvoice.onTrue}
-                      startIcon={<Iconify icon="eva:diagonal-arrow-left-down-fill" />}
-                    >
-                      {t('wallet_table_row.new_invoice')}
-                    </Button>
-                  </RoleBasedGuard>
+                  {canWriteTransactions && (
+                    <>
+                      <Button
+                        color="inherit"
+                        variant="outlined"
+                        onClick={newPayment.onTrue}
+                        startIcon={<Iconify icon="eva:diagonal-arrow-right-up-fill" />}
+                      >
+                        {t('wallet_table_row.new_payment')}
+                      </Button>
+                      <Button
+                        variant="contained"
+                        onClick={newInvoice.onTrue}
+                        startIcon={<Iconify icon="eva:diagonal-arrow-left-down-fill" />}
+                      >
+                        {t('wallet_table_row.new_invoice')}
+                      </Button>
+                    </>
+                  )}
                   <RoleBasedGuard permissions={[Permission.WRITE_WALLET]}>
                     <Button
                       color="error"
@@ -463,7 +473,7 @@ export function WalletDetailsView({ id }: Props) {
                       label={t('wallet_details.account')}
                       value={compactId(wallet!.account_id)}
                       copyValue={wallet!.account_id}
-                      href={paths.admin.account(wallet!.account_id)}
+                      href={canReadAccounts ? paths.admin.account(wallet!.account_id) : undefined}
                       hrefLabel={t('details')}
                       targetBlank={false}
                     />
@@ -647,7 +657,7 @@ export function WalletDetailsView({ id }: Props) {
               isAdmin
               walletId={id}
               contacts={[]}
-              open={newPayment.value}
+              open={canWriteTransactions && newPayment.value}
               balance={wallet!.balance.available_msat}
               fiatPrices={safeFiatPrices}
               onClose={newPayment.onFalse}
@@ -658,7 +668,13 @@ export function WalletDetailsView({ id }: Props) {
               isAdmin
               walletId={id}
               initialPayload={newBtcAddress.value ? 'onchain' : undefined}
-              open={newInvoice.value || newBtcAddress.value}
+              fixedPayload={
+                !canWriteTransactions ? 'onchain' : !canWriteBtcAddresses ? 'lightning' : undefined
+              }
+              open={
+                (canWriteTransactions && newInvoice.value) ||
+                (canWriteBtcAddresses && newBtcAddress.value)
+              }
               fiatPrices={safeFiatPrices}
               lnAddress={wallet!.ln_address}
               onClose={() => {
@@ -671,7 +687,7 @@ export function WalletDetailsView({ id }: Props) {
             <RegisterLnAddressDrawer
               isAdmin
               accountId={wallet!.account_id}
-              open={newLnAddress.value}
+              open={canWriteLnAddresses && newLnAddress.value}
               onClose={newLnAddress.onFalse}
               onSuccess={() => {
                 newLnAddress.onFalse();

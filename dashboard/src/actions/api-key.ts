@@ -1,11 +1,18 @@
-import useSWR from 'swr';
 import { useMemo } from 'react';
+import useSWR, { mutate } from 'swr';
 
 import { listApiKeys } from 'src/lib/swissknife';
 
 import { endpointKeys } from './keys';
 
 // ----------------------------------------------------------------------
+
+export function refreshApiKeys() {
+  return Promise.all([
+    mutate(endpointKeys.apiKeys.list),
+    mutate(endpointKeys.account.apiKeys.list),
+  ]);
+}
 
 export function useListApiKeys() {
   const fetcher = async () => {

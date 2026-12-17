@@ -23,6 +23,7 @@ import { compactBitcoinAddress } from 'src/utils/bitcoin-request';
 import { bitcoinAddressExplorerUrl } from 'src/utils/bitcoin-explorer';
 
 import { useTranslate } from 'src/locales';
+import { Permission } from 'src/lib/swissknife';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -30,13 +31,15 @@ import { ConfirmDialog } from 'src/components/custom-dialog';
 import { CustomPopover } from 'src/components/custom-popover';
 import { CopyButton, CopyMenuItem } from 'src/components/copy';
 
+import { useHasPermissions } from 'src/auth/hooks';
+
 // ----------------------------------------------------------------------
 
 type Props = {
   row: BtcAddress;
   selected: boolean;
   onSelectRow: VoidFunction;
-  onDeleteRow: () => Promise<void>;
+  onDeleteRow?: () => Promise<void>;
 };
 
 export function addressTypeLabel(address: BtcAddress) {
@@ -53,6 +56,7 @@ export function addressTypeLabel(address: BtcAddress) {
 export function BtcAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: Props) {
   const { id, address, wallet_id, created_at, updated_at, used } = row;
   const { t } = useTranslate();
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const router = useRouter();
   const popover = usePopover();
   const confirm = useBoolean();
@@ -84,15 +88,21 @@ export function BtcAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: 
         </TableCell>
 
         <TableCell>
-          <Link
-            noWrap
-            component={RouterLink}
-            href={paths.admin.wallet(wallet_id)}
-            variant="body2"
-            sx={{ color: 'text.secondary' }}
-          >
-            {truncateText(wallet_id, 15)}
-          </Link>
+          {canReadWallets ? (
+            <Link
+              noWrap
+              component={RouterLink}
+              href={paths.admin.wallet(wallet_id)}
+              variant="body2"
+              sx={{ color: 'text.secondary' }}
+            >
+              {truncateText(wallet_id, 15)}
+            </Link>
+          ) : (
+            <Typography noWrap variant="body2" sx={{ color: 'text.secondary' }}>
+              {truncateText(wallet_id, 15)}
+            </Typography>
+          )}
         </TableCell>
 
         <TableCell>
@@ -143,15 +153,17 @@ export function BtcAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: 
         slotProps={{ arrow: { placement: 'right-top' } }}
       >
         <MenuList>
-          <MenuItem
-            onClick={() => {
-              router.push(paths.admin.wallet(wallet_id));
-              popover.onClose();
-            }}
-          >
-            <Iconify icon="solar:safe-square-bold-duotone" />
-            {t('wallet')}
-          </MenuItem>
+          {canReadWallets && (
+            <MenuItem
+              onClick={() => {
+                router.push(paths.admin.wallet(wallet_id));
+                popover.onClose();
+              }}
+            >
+              <Iconify icon="solar:safe-square-bold-duotone" />
+              {t('wallet')}
+            </MenuItem>
+          )}
 
           <CopyMenuItem value={address} title={t('copy')} />
           <CopyMenuItem value={wallet_id} title={t('btc_address_table_row.copy_wallet_id')} />
@@ -163,41 +175,44 @@ export function BtcAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: 
             </MenuItem>
           )}
 
-          <Divider sx={{ borderStyle: 'dashed' }} />
-
-          <MenuItem
-            onClick={() => {
-              confirm.onTrue();
-              popover.onClose();
-            }}
-            sx={{ color: 'error.main' }}
-          >
-            <Iconify icon="solar:trash-bin-trash-bold" />
-            {t('delete')}
-          </MenuItem>
+          {onDeleteRow && <Divider sx={{ borderStyle: 'dashed' }} />}
+          {onDeleteRow && (
+            <MenuItem
+              onClick={() => {
+                confirm.onTrue();
+                popover.onClose();
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <Iconify icon="solar:trash-bin-trash-bold" />
+              {t('delete')}
+            </MenuItem>
+          )}
         </MenuList>
       </CustomPopover>
 
-      <ConfirmDialog
-        open={confirm.value}
-        onClose={confirm.onFalse}
-        title={t('delete')}
-        content={t('confirm_delete')}
-        action={
-          <Button
-            variant="contained"
-            color="error"
-            onClick={async () => {
-              isDeleting.onTrue();
-              await onDeleteRow();
-              isDeleting.onFalse();
-            }}
-            loading={isDeleting.value}
-          >
-            {t('delete')}
-          </Button>
-        }
-      />
+      {onDeleteRow && (
+        <ConfirmDialog
+          open={confirm.value}
+          onClose={confirm.onFalse}
+          title={t('delete')}
+          content={t('confirm_delete')}
+          action={
+            <Button
+              variant="contained"
+              color="error"
+              onClick={async () => {
+                isDeleting.onTrue();
+                await onDeleteRow();
+                isDeleting.onFalse();
+              }}
+              loading={isDeleting.value}
+            >
+              {t('delete')}
+            </Button>
+          }
+        />
+      )}
     </>
   );
 }

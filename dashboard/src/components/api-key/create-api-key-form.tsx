@@ -98,6 +98,7 @@ export function CreateApiKeyForm({ onSuccess, isAdmin }: Props) {
     <Stack spacing={2}>
       <Alert severity="warning">{t('create_api_key_form.key_display_message')}</Alert>
       <TextField
+        label={t('developers.api_token')}
         value={apiKey.key}
         slotProps={{
           input: {
