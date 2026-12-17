@@ -241,6 +241,59 @@ test('write-only admin stays in personal scope on both Developers tabs', async (
   expect(adminRequests).toEqual([]);
 });
 
+test('wallet read access allows inspection without management or other directories', async ({
+  page,
+  request,
+}) => {
+  const { account } = await signIn(page, request, 'itest-readonly');
+  await page.goto('/admin/wallets?id=' + account.wallets[0].id);
+  await expect(page.getByText('Wallet record', { exact: true })).toBeVisible();
+  for (const name of [
+    'Delete',
+    'New Invoice',
+    'New Payment',
+    'Claim Lightning Address',
+    'Generate address',
+  ])
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href*="/admin/accounts"]')).toHaveCount(0);
+});
+
+test('direct admin links deny access before requesting instance data', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const { account } = await signIn(page, request, 'itest-account');
+  const adminRequests: string[] = [];
+  page.on('request', (req) => {
+    if (
+      /\/v1\/(accounts|wallets|invoices|payments|lightning-addresses|bitcoin\/addresses)(?:[/?]|$)/.test(
+        req.url()
+      )
+    )
+      adminRequests.push(req.url());
+  });
+  const detail = '?id=' + account.id;
+  for (const path of [
+    '/admin/accounts',
+    '/admin/wallets',
+    '/admin/transactions',
+    '/admin/bitcoin-addresses',
+    '/admin/lightning-addresses',
+    '/activity?scope=admin',
+    '/admin/accounts' + detail,
+    '/admin/wallets' + detail,
+    '/admin/lightning-addresses' + detail,
+    '/admin/transactions/invoices' + detail,
+    '/admin/transactions/payments' + detail,
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Permission denied' })).toBeVisible();
+  }
+  expect(adminRequests).toEqual([]);
+});
+
 test('real HTTPS receiver verifies a test and a settled invoice from the dashboard', async ({
   page,
   request,

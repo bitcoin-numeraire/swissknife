@@ -24,7 +24,7 @@ import { handleActionError } from 'src/utils/errors';
 import { fIsAfter, fIsBetween } from 'src/utils/format-time';
 
 import { useTranslate } from 'src/locales';
-import { deleteBtcAddress, deleteBtcAddresses } from 'src/lib/swissknife';
+import { Permission, deleteBtcAddress, deleteBtcAddresses } from 'src/lib/swissknife';
 
 import { Label } from 'src/components/label';
 import { toast } from 'src/components/snackbar';
@@ -42,6 +42,8 @@ import {
   TableSelectedAction,
   TablePaginationCustom,
 } from 'src/components/table';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { BtcAddressTableRow } from './btc-address-table-row';
 import { BtcAddressTableToolbar } from './btc-address-table-toolbar';
@@ -71,6 +73,7 @@ export function BtcAddressList({ data: btcAddresses, tableHead, tabs }: Props) {
   const { t } = useTranslate();
   const theme = useTheme();
   const table = useTable({ defaultOrderBy: 'created_at', defaultRowsPerPage: 25 });
+  const canDelete = useHasPermissions(Permission.WRITE_BTC_ADDRESS);
   const confirm = useBoolean();
   const isDeleting = useBoolean();
 
@@ -249,11 +252,13 @@ export function BtcAddressList({ data: btcAddresses, tableHead, tabs }: Props) {
                   </IconButton>
                 </Tooltip>
 
-                <Tooltip title={t('delete')}>
-                  <IconButton color="primary" onClick={confirm.onTrue}>
-                    <Iconify icon="solar:trash-bin-trash-bold" />
-                  </IconButton>
-                </Tooltip>
+                {canDelete && (
+                  <Tooltip title={t('delete')}>
+                    <IconButton color="primary" onClick={confirm.onTrue}>
+                      <Iconify icon="solar:trash-bin-trash-bold" />
+                    </IconButton>
+                  </Tooltip>
+                )}
               </Stack>
             }
           />
@@ -287,7 +292,7 @@ export function BtcAddressList({ data: btcAddresses, tableHead, tabs }: Props) {
                       row={row}
                       selected={table.selected.includes(row.id)}
                       onSelectRow={() => table.onSelectRow(row.id)}
-                      onDeleteRow={() => handleDeleteRow(row.id)}
+                      onDeleteRow={canDelete ? () => handleDeleteRow(row.id) : undefined}
                     />
                   ))}
 
@@ -314,7 +319,7 @@ export function BtcAddressList({ data: btcAddresses, tableHead, tabs }: Props) {
       </Card>
 
       <ConfirmDialog
-        open={confirm.value}
+        open={canDelete && confirm.value}
         onClose={confirm.onFalse}
         title={t('confirm_delete_title')}
         content={<>{t('confirm_delete_content', { count: table.selected.length })}</>}

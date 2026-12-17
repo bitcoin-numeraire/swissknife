@@ -3,7 +3,9 @@ import type { ListBtcAddressesData } from 'src/lib/swissknife';
 import useSWR from 'swr';
 import { useMemo } from 'react';
 
-import { OrderDirection, listBtcAddresses } from 'src/lib/swissknife';
+import { Permission, OrderDirection, listBtcAddresses } from 'src/lib/swissknife';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { endpointKeys } from './keys';
 
@@ -17,7 +19,8 @@ export function useListBtcAddresses(
   query?: ListBtcAddressesData['query'],
   options?: UseListBtcAddressesOptions
 ) {
-  const enabled = options?.enabled ?? true;
+  const canRead = useHasPermissions(Permission.READ_BTC_ADDRESS);
+  const enabled = canRead && (options?.enabled ?? true);
   const key = enabled
     ? [
         endpointKeys.bitcoin.addresses.list,

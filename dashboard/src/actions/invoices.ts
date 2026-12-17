@@ -1,13 +1,22 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 
-import { getInvoice, listInvoices, InvoiceOrderBy, OrderDirection } from 'src/lib/swissknife';
+import {
+  Permission,
+  getInvoice,
+  listInvoices,
+  InvoiceOrderBy,
+  OrderDirection,
+} from 'src/lib/swissknife';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { endpointKeys } from './keys';
 
 // ----------------------------------------------------------------------
 
 export function useListInvoices(limit?: number, offset?: number) {
+  const canRead = useHasPermissions(Permission.READ_TRANSACTION);
   const fetcher = async () => {
     const { data, error } = await listInvoices({
       query: {
@@ -24,7 +33,10 @@ export function useListInvoices(limit?: number, offset?: number) {
     return data;
   };
 
-  const { data, error, isLoading, isValidating } = useSWR(endpointKeys.invoices.list, fetcher);
+  const { data, error, isLoading, isValidating } = useSWR(
+    canRead ? endpointKeys.invoices.list : null,
+    fetcher
+  );
 
   return useMemo(
     () => ({
@@ -38,6 +50,7 @@ export function useListInvoices(limit?: number, offset?: number) {
 }
 
 export function useGetInvoice(id: string) {
+  const canRead = useHasPermissions(Permission.READ_TRANSACTION);
   const fetcher = async () => {
     const { data, error } = await getInvoice({ path: { id } });
     if (error) {
@@ -47,7 +60,10 @@ export function useGetInvoice(id: string) {
     return data;
   };
 
-  const { data, error, isLoading, isValidating } = useSWR(endpointKeys.invoices.get, fetcher);
+  const { data, error, isLoading, isValidating } = useSWR(
+    canRead ? endpointKeys.invoices.get : null,
+    fetcher
+  );
 
   return {
     invoice: data,

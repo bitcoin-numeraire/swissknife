@@ -11,9 +11,12 @@ import Typography from '@mui/material/Typography';
 import { createFilterOptions } from '@mui/material/Autocomplete';
 
 import { useTranslate } from 'src/locales';
+import { Permission } from 'src/lib/swissknife';
 import { useListAccounts } from 'src/actions/account';
 
-import { RHFAutocomplete } from 'src/components/hook-form';
+import { RHFTextField, RHFAutocomplete } from 'src/components/hook-form';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 // ----------------------------------------------------------------------
 
@@ -44,9 +47,20 @@ type Props = {
 export function AccountSelect({ name = 'account_id' }: Props) {
   const { t } = useTranslate();
   const { watch, setValue } = useFormContext();
+  const canReadAccounts = useHasPermissions(Permission.READ_ACCOUNT);
   const { accounts, accountsLoading, accountsError } = useListAccounts();
   const accountOptions = accounts ?? [];
   const selectedAccount = accountOptions.find((account) => account.id === watch(name)) ?? null;
+
+  if (!canReadAccounts) {
+    return (
+      <RHFTextField
+        name={name}
+        label={t('account_selector.id')}
+        helperText={t('account_selector.id_help')}
+      />
+    );
+  }
 
   if (accountsError) {
     return <Alert severity="warning">{t('account_selector.load_error')}</Alert>;

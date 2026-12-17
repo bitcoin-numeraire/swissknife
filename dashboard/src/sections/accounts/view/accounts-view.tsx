@@ -196,15 +196,17 @@ function AccountWalletCard({ wallet }: { wallet: Wallet }) {
           </Stack>
         </Stack>
 
-        <Button
-          href={paths.admin.wallet(wallet.id)}
-          color="inherit"
-          variant="soft"
-          endIcon={<Iconify icon="eva:arrow-ios-forward-fill" />}
-          sx={{ mt: 'auto' }}
-        >
-          {t('details')}
-        </Button>
+        <RoleBasedGuard permissions={[Permission.READ_WALLET]}>
+          <Button
+            href={paths.admin.wallet(wallet.id)}
+            color="inherit"
+            variant="soft"
+            endIcon={<Iconify icon="eva:arrow-ios-forward-fill" />}
+            sx={{ mt: 'auto' }}
+          >
+            {t('details')}
+          </Button>
+        </RoleBasedGuard>
       </Stack>
     </Card>
   );
@@ -494,7 +496,7 @@ function AccountDetailsView({ id }: { id: string }) {
                   <Typography variant="h6">
                     {t('accounts_view.wallets_title', { count: accountWallets.length })}
                   </Typography>
-                  <RoleBasedGuard permissions={[Permission.WRITE_WALLET]}>
+                  <RoleBasedGuard permissions={[Permission.READ_WALLET, Permission.WRITE_WALLET]}>
                     <Button
                       size="small"
                       variant="contained"

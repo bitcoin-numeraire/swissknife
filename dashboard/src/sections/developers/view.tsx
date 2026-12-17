@@ -28,7 +28,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { WebhooksPanel } from 'src/sections/webhook/webhooks-panel';
 import { ApiKeysPanel } from 'src/sections/api-key/view/api-key-list-view';
 
-import { useAuthContext } from 'src/auth/hooks';
+import { useAuthContext, useHasPermissions } from 'src/auth/hooks';
 
 export function DevelopersView() {
   const { t } = useTranslate();
@@ -38,11 +38,10 @@ export function DevelopersView() {
   const params = useSearchParams();
   const mdUp = useMediaQuery((theme) => theme.breakpoints.up('md'));
   const tab = params.get('tab') === 'webhooks' ? 'webhooks' : 'api-keys';
-  const permissions: string[] = user?.permissions ?? [];
-  const canRead = permissions.includes(
+  const canRead = useHasPermissions(
     tab === 'webhooks' ? Permission.READ_WEBHOOK : Permission.READ_API_KEY
   );
-  const canWrite = permissions.includes(
+  const canWrite = useHasPermissions(
     tab === 'webhooks' ? Permission.WRITE_WEBHOOK : Permission.WRITE_API_KEY
   );
   const isAdmin = canRead && params.get('scope') === 'admin';

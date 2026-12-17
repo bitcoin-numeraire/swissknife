@@ -26,7 +26,7 @@ import { CONFIG } from 'src/global-config';
 import { useTranslate } from 'src/locales';
 import { endpointKeys } from 'src/actions/keys';
 import { useAccountContext } from 'src/contexts/account';
-import { deleteAddress, deleteAccountAddress } from 'src/lib/swissknife';
+import { Permission, deleteAddress, deleteAccountAddress } from 'src/lib/swissknife';
 
 import { Label } from 'src/components/label';
 import { toast } from 'src/components/snackbar';
@@ -42,6 +42,9 @@ import {
   TransactionTimeline,
 } from 'src/sections/transaction/transaction-detail-common';
 
+import { RoleBasedGuard } from 'src/auth/guard';
+import { useHasPermissions } from 'src/auth/hooks';
+
 // ----------------------------------------------------------------------
 
 type Props = {
@@ -51,6 +54,8 @@ type Props = {
 
 export function LnAddressDetails({ lnAddress, isAdmin }: Props) {
   const { t } = useTranslate();
+  const canReadAccounts = useHasPermissions(Permission.READ_ACCOUNT);
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const router = useRouter();
   const { activeWalletId } = useAccountContext();
   const lnAddressDisplay = displayLnAddress(lnAddress.username);
@@ -103,7 +108,9 @@ export function LnAddressDetails({ lnAddress, isAdmin }: Props) {
             </IconButton>
           </Tooltip>
 
-          <DeleteButton id={lnAddress.id} onDelete={onDelete} />
+          <RoleBasedGuard permissions={isAdmin ? [Permission.WRITE_LN_ADDRESS] : []}>
+            <DeleteButton id={lnAddress.id} onDelete={onDelete} />
+          </RoleBasedGuard>
 
           {!isAdmin && (
             <Tooltip title={t('edit')}>
@@ -177,7 +184,7 @@ export function LnAddressDetails({ lnAddress, isAdmin }: Props) {
                     <MetricTile
                       title={t('ln_address_details.belongs_to')}
                       value={
-                        isAdmin ? (
+                        isAdmin && canReadAccounts ? (
                           <Link
                             component={RouterLink}
                             href={paths.admin.account(lnAddress.account_id)}
@@ -287,7 +294,7 @@ export function LnAddressDetails({ lnAddress, isAdmin }: Props) {
               <DetailRow
                 label={t('ln_address_details.belongs_to')}
                 value={
-                  isAdmin ? (
+                  isAdmin && canReadAccounts ? (
                     <Link
                       component={RouterLink}
                       href={paths.admin.account(lnAddress.account_id)}
@@ -306,7 +313,7 @@ export function LnAddressDetails({ lnAddress, isAdmin }: Props) {
               <DetailRow
                 label={t('ln_address_details.wallet_id')}
                 value={
-                  isAdmin ? (
+                  isAdmin && canReadWallets ? (
                     <Link
                       component={RouterLink}
                       href={paths.admin.wallet(lnAddress.wallet_id)}

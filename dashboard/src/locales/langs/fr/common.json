@@ -580,6 +580,8 @@
     "wallets_title": "Portefeuilles ({{count}})"
   },
   "account_selector": {
+    "id": "ID du compte",
+    "id_help": "Saisissez l’ID du compte cible. La sélection d’un compte nécessite read:account.",
     "label": "Compte",
     "loading": "Chargement des comptes",
     "empty": "Aucun compte disponible",
@@ -1114,7 +1116,6 @@
     "scope": "Portée des ressources",
     "mine": "Mes ressources",
     "instance": "Ressources de l’instance",
-    "account_id_help": "Saisissez l’ID du compte cible. La sélection d’un compte nécessite read:account.",
     "api_token": "Jeton API",
     "actions": "Actions"
   },

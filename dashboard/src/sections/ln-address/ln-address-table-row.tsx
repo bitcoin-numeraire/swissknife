@@ -23,6 +23,7 @@ import { fDate, fTime } from 'src/utils/format-time';
 import { truncateText } from 'src/utils/format-string';
 
 import { useTranslate } from 'src/locales';
+import { Permission } from 'src/lib/swissknife';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -30,17 +31,20 @@ import { CopyMenuItem } from 'src/components/copy';
 import { ConfirmDialog } from 'src/components/custom-dialog';
 import { CustomPopover } from 'src/components/custom-popover';
 
+import { useHasPermissions } from 'src/auth/hooks';
+
 // ----------------------------------------------------------------------
 
 type Props = {
   row: LnAddress;
   selected: boolean;
   onSelectRow: VoidFunction;
-  onDeleteRow: () => Promise<void>;
+  onDeleteRow?: () => Promise<void>;
 };
 
 export function LnAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: Props) {
   const { t } = useTranslate();
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const { id, wallet_id, username, created_at, updated_at, active, nostr_pubkey, allows_nostr } =
     row;
 
@@ -82,15 +86,21 @@ export function LnAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: P
         </TableCell>
 
         <TableCell>
-          <Link
-            noWrap
-            component={RouterLink}
-            href={paths.admin.wallet(wallet_id)}
-            variant="body2"
-            sx={{ color: 'text.secondary' }}
-          >
-            {truncateText(wallet_id, 15)}
-          </Link>
+          {canReadWallets ? (
+            <Link
+              noWrap
+              component={RouterLink}
+              href={paths.admin.wallet(wallet_id)}
+              variant="body2"
+              sx={{ color: 'text.secondary' }}
+            >
+              {truncateText(wallet_id, 15)}
+            </Link>
+          ) : (
+            <Typography noWrap variant="body2" sx={{ color: 'text.secondary' }}>
+              {truncateText(wallet_id, 15)}
+            </Typography>
+          )}
         </TableCell>
 
         <TableCell>
@@ -160,41 +170,44 @@ export function LnAddressTableRow({ row, selected, onSelectRow, onDeleteRow }: P
           <CopyMenuItem value={displayLnAddress(username)} />
           {nostr_pubkey && <CopyMenuItem value={npub(nostr_pubkey)} title="Copy Nostr npub" />}
 
-          <Divider sx={{ borderStyle: 'dashed' }} />
-
-          <MenuItem
-            onClick={() => {
-              confirm.onTrue();
-              popover.onClose();
-            }}
-            sx={{ color: 'error.main' }}
-          >
-            <Iconify icon="solar:trash-bin-trash-bold" />
-            {t('delete')}
-          </MenuItem>
+          {onDeleteRow && <Divider sx={{ borderStyle: 'dashed' }} />}
+          {onDeleteRow && (
+            <MenuItem
+              onClick={() => {
+                confirm.onTrue();
+                popover.onClose();
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <Iconify icon="solar:trash-bin-trash-bold" />
+              {t('delete')}
+            </MenuItem>
+          )}
         </MenuList>
       </CustomPopover>
 
-      <ConfirmDialog
-        open={confirm.value}
-        onClose={confirm.onFalse}
-        title={t('delete')}
-        content={t('confirm_delete')}
-        action={
-          <Button
-            variant="contained"
-            color="error"
-            onClick={async () => {
-              isDeleting.onTrue();
-              await onDeleteRow();
-              isDeleting.onFalse();
-            }}
-            loading={isDeleting.value}
-          >
-            {t('delete')}
-          </Button>
-        }
-      />
+      {onDeleteRow && (
+        <ConfirmDialog
+          open={confirm.value}
+          onClose={confirm.onFalse}
+          title={t('delete')}
+          content={t('confirm_delete')}
+          action={
+            <Button
+              variant="contained"
+              color="error"
+              onClick={async () => {
+                isDeleting.onTrue();
+                await onDeleteRow();
+                isDeleting.onFalse();
+              }}
+              loading={isDeleting.value}
+            >
+              {t('delete')}
+            </Button>
+          }
+        />
+      )}
     </>
   );
 }

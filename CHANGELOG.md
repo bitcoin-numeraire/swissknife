@@ -20,6 +20,8 @@ release notes when a tag is published.
 
 ### Fixed
 
+- Hide administrative dashboard actions without matching read and write access
+  and skip unauthorized requests when opening admin pages directly.
 - Replay queued Core Lightning invoice updates so settlements reach wallets and
   integrations after a listener interruption.
 

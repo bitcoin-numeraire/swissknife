@@ -582,6 +582,8 @@
     "wallets_title": "Wallets ({{count}})"
   },
   "account_selector": {
+    "id": "Account ID",
+    "id_help": "Enter the target account ID. Account selection requires read:account.",
     "label": "Account",
     "loading": "Loading accounts",
     "empty": "No accounts available",
@@ -1115,7 +1117,6 @@
     "scope": "Resource scope",
     "mine": "My resources",
     "instance": "Instance resources",
-    "account_id_help": "Enter the target account ID. Account selection requires read:account.",
     "api_token": "API token",
     "actions": "Actions"
   },

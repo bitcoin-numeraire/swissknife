@@ -1,14 +1,19 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 
-import { getWallet, listWallets, listWalletOverviews } from 'src/lib/swissknife';
+import { getWallet, Permission, listWallets, listWalletOverviews } from 'src/lib/swissknife';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { endpointKeys } from './keys';
 
 // ----------------------------------------------------------------------
 
 export function useGetWallet(id: string) {
-  const result = useSWR(endpointKeys.wallets.get(id), () => getWallet<true>({ path: { id } }));
+  const canRead = useHasPermissions(Permission.READ_WALLET);
+  const result = useSWR(canRead ? endpointKeys.wallets.get(id) : null, () =>
+    getWallet<true>({ path: { id } })
+  );
 
   return useMemo(
     () => ({
@@ -22,7 +27,8 @@ export function useGetWallet(id: string) {
 }
 
 export function useListWallets(enabled = true) {
-  const result = useSWR(enabled ? endpointKeys.wallets.list : null, () =>
+  const canRead = useHasPermissions(Permission.READ_WALLET);
+  const result = useSWR(enabled && canRead ? endpointKeys.wallets.list : null, () =>
     listWallets<true>({ throwOnError: true })
   );
 
@@ -38,7 +44,10 @@ export function useListWallets(enabled = true) {
 }
 
 export function useListWalletOverviews() {
-  const result = useSWR(endpointKeys.wallets.listOverviews, () => listWalletOverviews<true>());
+  const canRead = useHasPermissions(Permission.READ_WALLET);
+  const result = useSWR(canRead ? endpointKeys.wallets.listOverviews : null, () =>
+    listWalletOverviews<true>()
+  );
 
   return useMemo(
     () => ({

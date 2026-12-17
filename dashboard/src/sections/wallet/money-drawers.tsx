@@ -112,6 +112,7 @@ type ReceiveMoneyDrawerProps = {
   isAdmin?: boolean;
   walletId?: string;
   initialPayload?: ReceivePayload;
+  fixedPayload?: 'lightning' | 'onchain';
 };
 
 type RecipientKind =
@@ -1504,6 +1505,7 @@ export function ReceiveMoneyDrawer({
   isAdmin = false,
   walletId,
   initialPayload,
+  fixedPayload,
 }: ReceiveMoneyDrawerProps) {
   const router = useRouter();
   const { t } = useTranslate();
@@ -1557,7 +1559,7 @@ export function ReceiveMoneyDrawer({
   const invoiceExpiryMs = invoiceExpiresAt ? new Date(invoiceExpiresAt).getTime() : null;
   const identityAddress = lnAddress ? displayLnAddress(lnAddress.username) : '';
   const identityLnurl = lnAddress ? encodeLNURL(lnAddress.username) : '';
-  const selectedPayload = activePayload;
+  const selectedPayload = fixedPayload ?? activePayload;
   const selectedLightningInvoice = selectedPayload === 'unified' || selectedPayload === 'lightning';
   const requestNeedsGeneration = selectedPayload !== 'identity';
   const selectedNeedsInvoice = selectedPayload === 'unified' || selectedPayload === 'lightning';
@@ -1910,25 +1912,27 @@ export function ReceiveMoneyDrawer({
           </Alert>
         )}
 
-        <Stack spacing={1}>
-          <Typography variant="overline" color="text.secondary">
-            {t('receive_money.display_mode')}
-          </Typography>
-          <ToggleButtonGroup
-            exclusive
-            fullWidth
-            size="small"
-            value={selectedPayload}
-            onChange={(_, value: ReceivePayload | null) => value && setActivePayload(value)}
-          >
-            <ToggleButton value="unified">{t('receive_money.unified')}</ToggleButton>
-            <ToggleButton value="lightning">{t('receive_money.lightning')}</ToggleButton>
-            <ToggleButton value="onchain">{t('receive_money.bitcoin')}</ToggleButton>
-            <ToggleButton value="identity" disabled={!identityAddress}>
-              {t('receive_money.paycode')}
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Stack>
+        {!fixedPayload && (
+          <Stack spacing={1}>
+            <Typography variant="overline" color="text.secondary">
+              {t('receive_money.display_mode')}
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={selectedPayload}
+              onChange={(_, value: ReceivePayload | null) => value && setActivePayload(value)}
+            >
+              <ToggleButton value="unified">{t('receive_money.unified')}</ToggleButton>
+              <ToggleButton value="lightning">{t('receive_money.lightning')}</ToggleButton>
+              <ToggleButton value="onchain">{t('receive_money.bitcoin')}</ToggleButton>
+              <ToggleButton value="identity" disabled={!identityAddress}>
+                {t('receive_money.paycode')}
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+        )}
 
         {selectedNeedsAddress && (
           <Stack spacing={1}>

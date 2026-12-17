@@ -53,7 +53,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { TableNoData, TableHeadCustom, TablePaginationCustom } from 'src/components/table';
 import { QuickDrawerRow, QuickDrawerCopyRow } from 'src/components/quick-drawer/quick-drawer-row';
 
-import { useAuthContext } from 'src/auth/hooks';
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { webhookHref } from './webhook-utils';
 import { WebhookDrawer } from './webhook-drawer';
@@ -446,7 +446,7 @@ function DeliveryDetails({
   onClose: VoidFunction;
 }) {
   const { t } = useTranslate();
-  const { user } = useAuthContext();
+  const canReadTransactions = useHasPermissions(Permission.READ_TRANSACTION);
   const { selectWallet } = useAccountContext();
   const router = useRouter();
   const { data: details, error, isLoading } = useWebhookDelivery(isAdmin, target, deliveryId);
@@ -560,17 +560,16 @@ function DeliveryDetails({
               {data.last_error}
             </Alert>
           )}
-          {data.resource_id &&
-            (!isAdmin || user?.permissions.includes(Permission.READ_TRANSACTION)) && (
-              <Button
-                onClick={openResource}
-                variant="outlined"
-                color="inherit"
-                startIcon={<Iconify icon="solar:bill-list-bold-duotone" />}
-              >
-                {t('webhook.related_transaction')}
-              </Button>
-            )}
+          {data.resource_id && (!isAdmin || canReadTransactions) && (
+            <Button
+              onClick={openResource}
+              variant="outlined"
+              color="inherit"
+              startIcon={<Iconify icon="solar:bill-list-bold-duotone" />}
+            >
+              {t('webhook.related_transaction')}
+            </Button>
+          )}
           {details ? (
             <Stack spacing={1}>
               <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5 }}>

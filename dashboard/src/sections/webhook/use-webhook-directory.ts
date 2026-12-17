@@ -9,8 +9,7 @@ import { useListWallets } from 'src/actions/wallet';
 import { useListAccounts } from 'src/actions/account';
 import { useAccountContext } from 'src/contexts/account';
 
-import { useAuthContext } from 'src/auth/hooks';
-import { hasAllPermissions } from 'src/auth/permissions';
+import { useHasPermissions } from 'src/auth/hooks';
 
 export function walletLabel(wallet: Wallet) {
   const name = wallet.label || wallet.asset?.name || wallet.asset?.display_ticker;
@@ -18,11 +17,9 @@ export function walletLabel(wallet: Wallet) {
 }
 
 export function useWebhookDirectory(isAdmin: boolean) {
-  const { user } = useAuthContext();
   const { account, wallets: ownWallets } = useAccountContext();
-  const canReadAccounts =
-    isAdmin && hasAllPermissions([Permission.READ_ACCOUNT], user?.permissions);
-  const canReadWallets = isAdmin && hasAllPermissions([Permission.READ_WALLET], user?.permissions);
+  const canReadAccounts = useHasPermissions(Permission.READ_ACCOUNT) && isAdmin;
+  const canReadWallets = useHasPermissions(Permission.READ_WALLET) && isAdmin;
   const { accounts, accountsError, accountsLoading } = useListAccounts(canReadAccounts);
   // The account directory already includes each owner's wallets and their assets.
   const { wallets, walletsError, walletsLoading } = useListWallets(

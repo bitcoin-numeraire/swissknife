@@ -1,11 +1,14 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 
-import { getAddress, listAddresses } from 'src/lib/swissknife';
+import { Permission, getAddress, listAddresses } from 'src/lib/swissknife';
+
+import { useHasPermissions } from 'src/auth/hooks';
 
 import { endpointKeys } from './keys';
 
 export function useListLnAddresses(limit?: number, offset?: number) {
+  const canRead = useHasPermissions(Permission.READ_LN_ADDRESS);
   const fetcher = async () => {
     const { data, error } = await listAddresses({ query: { limit, offset } });
     if (error) {
@@ -16,7 +19,7 @@ export function useListLnAddresses(limit?: number, offset?: number) {
   };
 
   const { data, error, isLoading, isValidating } = useSWR(
-    endpointKeys.lightning.addresses.list,
+    canRead ? endpointKeys.lightning.addresses.list : null,
     fetcher
   );
 
@@ -32,6 +35,7 @@ export function useListLnAddresses(limit?: number, offset?: number) {
 }
 
 export function useGetLnAddress(id: string) {
+  const canRead = useHasPermissions(Permission.READ_LN_ADDRESS);
   const fetcher = async () => {
     const { data, error } = await getAddress({ path: { id } });
     if (error) {
@@ -42,7 +46,7 @@ export function useGetLnAddress(id: string) {
   };
 
   const { data, error, isLoading, isValidating } = useSWR(
-    endpointKeys.lightning.addresses.get,
+    canRead ? endpointKeys.lightning.addresses.get : null,
     fetcher
   );
 
