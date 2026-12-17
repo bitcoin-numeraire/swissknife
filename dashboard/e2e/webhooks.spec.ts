@@ -106,6 +106,7 @@ test('ordinary owner manages the complete lifecycle, diagnostics and old API-key
   expect(JSON.parse(payload).type).toBe('webhook.test');
   await expect(details.getByRole('heading', { name: 'Test event' })).toBeVisible();
   const deliveryId = new URL(page.url()).searchParams.get('delivery');
+  expect(deliveryId).toBeTruthy();
   await details.getByRole('button', { name: 'Copy Delivery ID' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(deliveryId);
   await details.getByRole('button', { name: 'Copy Event ID' }).click();
@@ -119,19 +120,21 @@ test('ordinary owner manages the complete lifecycle, diagnostics and old API-key
     timeout: 20_000,
   });
   await details.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has('delivery'));
+  await expect(details).toHaveCount(0);
   const eventLink = page.getByRole('link', { name: 'Test event', exact: true });
   await expect(eventLink).toHaveAttribute('title', 'webhook.test');
-  await eventLink.focus();
-  await expect(eventLink).toBeFocused();
-  await page.keyboard.press('Enter');
+  await eventLink.press('Enter');
+  await expect(page).toHaveURL((url) => url.searchParams.get('delivery') === deliveryId);
   await expect(details).toBeVisible();
   await expect(details.getByLabel('Signed payload')).toHaveValue(payload);
-  await expect(page).toHaveURL((url) => url.searchParams.get('delivery') === deliveryId);
   await page.reload();
   await expect(details.getByLabel('Signed payload')).toHaveValue(payload);
   await expect(details).toHaveCSS('right', '0px');
   await expect(details).toHaveCSS('width', '520px');
   await details.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has('delivery'));
+  await expect(details).toHaveCount(0);
   await confirmAction(page, 'Disable', 'Disable webhook?');
   await expect(page.getByRole('button', { name: 'Send test event', exact: true })).toBeDisabled();
   await confirmAction(page, 'Enable', 'Enable webhook?');

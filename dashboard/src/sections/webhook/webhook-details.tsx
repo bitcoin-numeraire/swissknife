@@ -79,14 +79,18 @@ type Props = {
   onDeleted: VoidFunction;
 };
 
+// Delivery selection only changes the drawer. Avoid a route request racing a quick reopen.
+function selectDelivery(id?: string) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('delivery', id);
+  else url.searchParams.delete('delivery');
+  window.history.replaceState(null, '', url);
+}
+
 export function WebhookDetails({ isAdmin, id, walletId, canWrite, onDeleted }: Props) {
   const { t } = useTranslate();
   const { data: subscription, error, isLoading } = useWebhook(isAdmin, id, walletId);
-  const router = useRouter();
-  const params = useSearchParams();
   const { accountName, walletName, canReadAccounts, canReadWallets } = useWebhookDirectory(isAdmin);
-  const showDelivery = (delivery: string) =>
-    router.replace(webhookHref(params, { delivery }), { scroll: false });
   return (
     <Stack spacing={3}>
       {!subscription || error ? (
@@ -198,7 +202,7 @@ export function WebhookDetails({ isAdmin, id, walletId, canWrite, onDeleted }: P
                     isAdmin={isAdmin}
                     subscription={subscription}
                     onDeleted={onDeleted}
-                    onQueued={showDelivery}
+                    onQueued={selectDelivery}
                   />
                 </Box>
               </>
@@ -357,8 +361,10 @@ function DeliveryList({
                           component={RouterLink}
                           color="inherit"
                           href={webhookHref(params, { delivery: delivery.id })}
-                          replace
-                          scroll={false}
+                          onNavigate={(event) => {
+                            event.preventDefault();
+                            selectDelivery(delivery.id);
+                          }}
                           title={delivery.event_type}
                           variant="subtitle2"
                           sx={{ display: 'block', py: 0.5 }}
@@ -421,12 +427,7 @@ function DeliveryList({
           preview={data?.find((delivery) => delivery.id === selected)}
           canWrite={canWrite}
           active={subscription.active}
-          onClose={() => {
-            // Clear the selection at slide exit so the same link can reopen immediately.
-            const url = new URL(window.location.href);
-            url.searchParams.delete('delivery');
-            window.history.replaceState(null, '', url);
-          }}
+          onClose={() => selectDelivery()}
         />
       )}
     </>
