@@ -4,6 +4,12 @@
 uses a separate configuration because it requires the real SwissKnife API and
 regtest providers, rather than successful API response mocks.
 
+CI runs **Dashboard E2E (Chromium, real API)** independently of the Rust
+integration matrix. It builds the API and starts its own regtest stack with
+LND gRPC and SQLite. The browser scenarios cover the shared API contract once.
+Backend integration jobs cover provider and database differences. The required
+`dashboard` check requires both this job and the dashboard checks with mock sign-in.
+
 ## Developers and webhook acceptance
 
 From the repository root, start the integration dependencies and backend:
