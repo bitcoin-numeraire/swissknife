@@ -421,7 +421,12 @@ function DeliveryList({
           preview={data?.find((delivery) => delivery.id === selected)}
           canWrite={canWrite}
           active={subscription.active}
-          onClose={() => change({ delivery: undefined })}
+          onClose={() => {
+            // Clear the selection at slide exit so the same link can reopen immediately.
+            const url = new URL(window.location.href);
+            url.searchParams.delete('delivery');
+            window.history.replaceState(null, '', url);
+          }}
         />
       )}
     </>

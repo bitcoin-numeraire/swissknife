@@ -122,10 +122,11 @@ test('ordinary owner manages the complete lifecycle, diagnostics and old API-key
   const eventLink = page.getByRole('link', { name: 'Test event', exact: true });
   await expect(eventLink).toHaveAttribute('title', 'webhook.test');
   await eventLink.focus();
+  await expect(eventLink).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(details).toBeVisible();
   await expect(details.getByLabel('Signed payload')).toHaveValue(payload);
-  await expect(page).toHaveURL(/[?&]delivery=/);
+  await expect(page).toHaveURL((url) => url.searchParams.get('delivery') === deliveryId);
   await page.reload();
   await expect(details.getByLabel('Signed payload')).toHaveValue(payload);
   await expect(details).toHaveCSS('right', '0px');
