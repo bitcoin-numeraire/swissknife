@@ -3,20 +3,14 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { client } from 'src/lib/swissknife/client.gen';
 
-import { TransactionType } from 'src/types/transaction';
-
 import { CleanTransactionsButton } from './clean-transactions-button';
 
 const mocks = vi.hoisted(() => ({
-  activeWallet: { id: 'operator-wallet' } as { id: string } | undefined,
   success: vi.fn(),
   info: vi.fn(),
   handleActionError: vi.fn(),
 }));
 
-vi.mock('src/actions/account-wallet', () => ({
-  useActiveWallet: () => ({ wallet: mocks.activeWallet }),
-}));
 vi.mock('src/locales', () => ({
   useTranslate: () => ({
     t: (key: string, options?: { count: number }) => (options ? `${key}:${options.count}` : key),
@@ -52,83 +46,16 @@ function requests() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.activeWallet = { id: 'operator-wallet' };
   fetcher.mockReset();
   fetcher.mockResolvedValue(response(0));
   client.setConfig({ baseUrl: 'https://cleanup.test', fetch: fetcher, throwOnError: false });
 });
 
 describe('CleanTransactionsButton', () => {
-  it('cleans administrative transactions across wallets rather than the operator wallet', async () => {
-    fetcher.mockImplementation(async (input) => {
-      const path = new URL((input as Request).url).pathname;
-      return response(path === '/v1/invoices' ? 2 : path === '/v1/payments' ? 3 : 0);
-    });
-    render(
-      <CleanTransactionsButton scope="admin" onSuccess={onSuccess}>
-        Clean
-      </CleanTransactionsButton>
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
-
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
-    expect(requests()).toEqual([
-      { method: 'DELETE', path: '/v1/invoices', query: { status: 'Expired' } },
-      { method: 'DELETE', path: '/v1/payments', query: { status: 'Failed' } },
-    ]);
-    expect(mocks.success).toHaveBeenCalledWith(
-      'clean_transactions_button.invoices_deleted_success:2'
-    );
-    expect(mocks.success).toHaveBeenCalledWith(
-      'clean_transactions_button.payments_deleted_success:3'
-    );
-  });
-
-  it('does not require a personal wallet for administrative cleanup', async () => {
-    mocks.activeWallet = undefined;
-    fetcher.mockImplementation(async () => response(1));
-    render(
-      <CleanTransactionsButton scope="admin" onSuccess={onSuccess}>
-        Clean
-      </CleanTransactionsButton>
-    );
-
-    expect(screen.getByRole('button', { name: 'Clean' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
-
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
-    expect(requests().map((request) => request.path)).toEqual(['/v1/invoices', '/v1/payments']);
-  });
-
-  it.each([
-    { transactionType: TransactionType.INVOICE, path: '/v1/invoices', status: 'Expired' },
-    { transactionType: TransactionType.PAYMENT, path: '/v1/payments', status: 'Failed' },
-  ])(
-    'cleans only the selected $transactionType kind',
-    async ({ transactionType, path, status }) => {
-      fetcher.mockResolvedValue(response(2));
-      render(
-        <CleanTransactionsButton
-          scope="admin"
-          transactionType={transactionType}
-          onSuccess={onSuccess}
-        >
-          Clean
-        </CleanTransactionsButton>
-      );
-
-      fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
-
-      await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
-      expect(requests()).toEqual([{ method: 'DELETE', path, query: { status } }]);
-    }
-  );
-
   it('keeps wallet cleanup scoped to the wallet supplied by the page', async () => {
     fetcher.mockImplementation(async () => response(1));
     render(
-      <CleanTransactionsButton scope="wallet" walletId="selected-wallet" onSuccess={onSuccess}>
+      <CleanTransactionsButton walletId="selected-wallet" onSuccess={onSuccess}>
         Clean
       </CleanTransactionsButton>
     );
@@ -143,11 +70,7 @@ describe('CleanTransactionsButton', () => {
   });
 
   it('disables wallet cleanup until a wallet is selected', () => {
-    render(
-      <CleanTransactionsButton scope="wallet" onSuccess={onSuccess}>
-        Clean
-      </CleanTransactionsButton>
-    );
+    render(<CleanTransactionsButton onSuccess={onSuccess}>Clean</CleanTransactionsButton>);
 
     expect(screen.getByRole('button', { name: 'Clean' })).toBeDisabled();
     expect(fetcher).not.toHaveBeenCalled();
@@ -156,7 +79,7 @@ describe('CleanTransactionsButton', () => {
   it('reports an empty cleanup result and refreshes stale transaction lists', async () => {
     fetcher.mockImplementation(async () => response(0));
     render(
-      <CleanTransactionsButton scope="admin" onSuccess={onSuccess}>
+      <CleanTransactionsButton walletId="selected-wallet" onSuccess={onSuccess}>
         Clean
       </CleanTransactionsButton>
     );
@@ -174,7 +97,7 @@ describe('CleanTransactionsButton', () => {
     const error = { status: '403 Forbidden', reason: 'Missing required permission.' };
     fetcher.mockImplementation(async () => response(error, 403));
     render(
-      <CleanTransactionsButton scope="admin" onSuccess={onSuccess}>
+      <CleanTransactionsButton walletId="selected-wallet" onSuccess={onSuccess}>
         Clean
       </CleanTransactionsButton>
     );
@@ -192,7 +115,7 @@ describe('CleanTransactionsButton', () => {
     const error = { status: '500 Internal Server Error', reason: 'Temporary database failure.' };
     fetcher.mockResolvedValueOnce(response(2)).mockResolvedValueOnce(response(error, 500));
     render(
-      <CleanTransactionsButton scope="admin" onSuccess={onSuccess}>
+      <CleanTransactionsButton walletId="selected-wallet" onSuccess={onSuccess}>
         Clean
       </CleanTransactionsButton>
     );

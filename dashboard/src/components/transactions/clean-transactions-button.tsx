@@ -7,14 +7,7 @@ import Button from '@mui/material/Button';
 import { handleActionError } from 'src/utils/errors';
 
 import { useTranslate } from 'src/locales';
-import {
-  InvoiceStatus,
-  PaymentStatus,
-  deleteInvoices,
-  deletePayments,
-  deleteFailedPayments,
-  deleteExpiredInvoices,
-} from 'src/lib/swissknife';
+import { deleteFailedPayments, deleteExpiredInvoices } from 'src/lib/swissknife';
 
 import { toast } from 'src/components/snackbar';
 
@@ -23,7 +16,6 @@ import { TransactionType } from 'src/types/transaction';
 // ----------------------------------------------------------------------
 
 interface Props {
-  scope: 'wallet' | 'admin';
   walletId?: string;
   onSuccess: VoidFunction;
   buttonProps?: ButtonProps;
@@ -32,7 +24,6 @@ interface Props {
 }
 
 export function CleanTransactionsButton({
-  scope,
   walletId,
   onSuccess,
   buttonProps,
@@ -43,7 +34,7 @@ export function CleanTransactionsButton({
   const isDeleting = useBoolean();
 
   const handleCleanTransactions = async () => {
-    if (scope === 'wallet' && !walletId) return;
+    if (!walletId) return;
 
     let shouldRefresh = false;
 
@@ -54,16 +45,10 @@ export function CleanTransactionsButton({
       let nPaymentsDeleted = 0;
 
       if (transactionType === TransactionType.INVOICE || !transactionType) {
-        const { data } =
-          scope === 'admin'
-            ? await deleteInvoices<true>({
-                query: { status: InvoiceStatus.EXPIRED },
-                throwOnError: true,
-              })
-            : await deleteExpiredInvoices<true>({
-                path: { wallet_id: walletId! },
-                throwOnError: true,
-              });
+        const { data } = await deleteExpiredInvoices<true>({
+          path: { wallet_id: walletId },
+          throwOnError: true,
+        });
         nInvoicesDeleted = data;
         shouldRefresh = true;
 
@@ -75,16 +60,10 @@ export function CleanTransactionsButton({
       }
 
       if (transactionType === TransactionType.PAYMENT || !transactionType) {
-        const { data } =
-          scope === 'admin'
-            ? await deletePayments<true>({
-                query: { status: PaymentStatus.FAILED },
-                throwOnError: true,
-              })
-            : await deleteFailedPayments<true>({
-                path: { wallet_id: walletId! },
-                throwOnError: true,
-              });
+        const { data } = await deleteFailedPayments<true>({
+          path: { wallet_id: walletId },
+          throwOnError: true,
+        });
         nPaymentsDeleted = data;
         shouldRefresh = true;
 
@@ -111,7 +90,7 @@ export function CleanTransactionsButton({
       {...buttonProps}
       loading={isDeleting.value}
       onClick={handleCleanTransactions}
-      disabled={buttonProps?.disabled || (scope === 'wallet' && !walletId)}
+      disabled={buttonProps?.disabled || !walletId}
     >
       {children || t('clean_transactions_button.clean_transactions')}
     </Button>

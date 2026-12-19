@@ -10,19 +10,20 @@ import { EmptyContent } from '../empty-content';
 // ----------------------------------------------------------------------
 
 export type TableNoDataProps = {
+  colSpan?: number;
   notFound: boolean;
   sx?: SxProps<Theme>;
 };
 
-export function TableNoData({ notFound, sx }: TableNoDataProps) {
+export function TableNoData({ colSpan = 12, notFound, sx }: TableNoDataProps) {
   return (
     <TableRow>
       {notFound ? (
-        <TableCell colSpan={12}>
+        <TableCell colSpan={colSpan}>
           <EmptyContent filled sx={[{ py: 10 }, ...(Array.isArray(sx) ? sx : [sx])]} />
         </TableCell>
       ) : (
-        <TableCell colSpan={12} sx={{ p: 0 }} />
+        <TableCell colSpan={colSpan} sx={{ p: 0 }} />
       )}
     </TableRow>
   );

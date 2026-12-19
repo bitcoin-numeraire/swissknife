@@ -1,10 +1,8 @@
 'use client';
 
 import type { LabelColor } from 'src/components/label';
-import type { ITransaction } from 'src/types/transaction';
 import type { Invoice, Payment } from 'src/lib/swissknife';
-
-import { useBoolean } from 'minimal-shared/hooks';
+import type { ActivityRow, ITransaction } from 'src/types/transaction';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -16,16 +14,15 @@ import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 
 import { fDateTime } from 'src/utils/format-time';
-import { getLedgerLabel } from 'src/utils/transactions';
 import { compactBitcoinAddress } from 'src/utils/bitcoin-request';
 import { txidFromOutpoint, bitcoinTransactionExplorerUrl } from 'src/utils/bitcoin-explorer';
+import { getLedgerLabel, transactionNetwork, transactionWalletName } from 'src/utils/transactions';
 
 import { useTranslate } from 'src/locales';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { SatsWithIcon } from 'src/components/bitcoin';
-import { ConfirmDialog } from 'src/components/custom-dialog';
 import { QuickDrawerRow, QuickDrawerCopyRow } from 'src/components/quick-drawer/quick-drawer-row';
 
 import { TransactionType } from 'src/types/transaction';
@@ -42,7 +39,9 @@ type TransactionQuickDrawerProps = {
   title?: string;
   detailHref?: string;
   canDelete?: boolean;
-  onDeleteRow?: () => Promise<void>;
+  onDeleteRow?: VoidFunction;
+  admin?: boolean;
+  owner?: ActivityRow['owner'];
   onClose: VoidFunction;
 };
 
@@ -92,12 +91,12 @@ export function TransactionQuickDrawer({
   title,
   detailHref,
   canDelete = false,
+  admin = false,
+  owner,
   onDeleteRow,
   onClose,
 }: TransactionQuickDrawerProps) {
   const { t } = useTranslate();
-  const confirm = useBoolean();
-  const isDeleting = useBoolean();
 
   if (!row) {
     return (
@@ -112,6 +111,7 @@ export function TransactionQuickDrawer({
     );
   }
 
+  const asset = owner?.wallet.asset;
   const direction = txDirection(row);
   const isIncoming = direction === 'in';
   const invoice = row.transaction_type === TransactionType.INVOICE ? (row as Invoice) : null;
@@ -158,7 +158,7 @@ export function TransactionQuickDrawer({
           sx={{ alignItems: 'center', justifyContent: 'space-between', px: 3, py: 2 }}
         >
           <Stack sx={{ minWidth: 0 }}>
-            <Typography variant="h6" noWrap>
+            <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
               {title || txDisplayTitle(row, t)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
@@ -191,7 +191,9 @@ export function TransactionQuickDrawer({
                   {isIncoming ? t('wallet_view.direction_in') : t('wallet_view.direction_out')}
                 </Label>
                 <Label variant="soft" color={statusColor(row.status)}>
-                  {row.status}
+                  {t(`transaction_details.${row.status.toLowerCase()}`, {
+                    defaultValue: row.status,
+                  })}
                 </Label>
               </Stack>
 
@@ -228,6 +230,37 @@ export function TransactionQuickDrawer({
           </Grid>
 
           <Stack spacing={1.5}>
+            {admin && (
+              <>
+                {owner && (
+                  <>
+                    <QuickDrawerRow
+                      label={t('activity_view.account')}
+                      value={owner.account.display_name || owner.account.identity?.subject}
+                    />
+                    <QuickDrawerCopyRow
+                      label={t('accounts_view.account_id')}
+                      value={compactIdentifier(owner.account.id)}
+                      copyValue={owner.account.id}
+                      copyLabel={t('activity_view.copy_account_id')}
+                    />
+                  </>
+                )}
+                <QuickDrawerRow label={t('wallet')} value={transactionWalletName(owner?.wallet)} />
+                <QuickDrawerCopyRow
+                  label={t('transaction_details.wallet_id')}
+                  value={compactIdentifier(row.wallet_id)}
+                  copyValue={row.wallet_id}
+                  copyLabel={t('wallets_view.copy_wallet_id')}
+                />
+                {asset && (
+                  <QuickDrawerRow
+                    label={t('accounts_view.network')}
+                    value={transactionNetwork(asset)}
+                  />
+                )}
+              </>
+            )}
             <QuickDrawerRow label={t('wallet_view.rail')} value={methodLabel} />
             <QuickDrawerRow label={t('wallet_view.created')} value={fDateTime(row.created_at)} />
             {invoice?.ln_invoice?.expires_at && (
@@ -285,36 +318,13 @@ export function TransactionQuickDrawer({
             <Button
               color="error"
               variant="outlined"
-              onClick={confirm.onTrue}
+              onClick={onDeleteRow}
               startIcon={<Iconify icon="solar:trash-bin-trash-bold" />}
             >
               {t('delete')}
             </Button>
           )}
         </Stack>
-
-        <ConfirmDialog
-          open={confirm.value}
-          onClose={confirm.onFalse}
-          title={t('delete')}
-          content={t('confirm_delete')}
-          action={
-            <Button
-              variant="contained"
-              color="error"
-              loading={isDeleting.value}
-              onClick={async () => {
-                if (!onDeleteRow) return;
-                isDeleting.onTrue();
-                await onDeleteRow();
-                isDeleting.onFalse();
-                confirm.onFalse();
-              }}
-            >
-              {t('delete')}
-            </Button>
-          }
-        />
       </Box>
     </Drawer>
   );

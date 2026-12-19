@@ -13,6 +13,8 @@ export type TableSelectedActionProps = BoxProps & {
   rowCount: number;
   numSelected: number;
   action?: React.ReactNode;
+  selectionLabel?: React.ReactNode;
+  selectAllLabel?: string;
   onSelectAllRows: (checked: boolean) => void;
 };
 
@@ -20,6 +22,8 @@ export function TableSelectedAction({
   sx,
   dense,
   action,
+  selectionLabel,
+  selectAllLabel,
   rowCount,
   numSelected,
   onSelectAllRows,
@@ -59,7 +63,9 @@ export function TableSelectedAction({
         slotProps={{
           input: {
             id: 'deselect-all-checkbox',
-            'aria-label': 'Deselect all checkbox',
+            'aria-label':
+              selectAllLabel ??
+              (numSelected === rowCount ? 'Deselect all checkbox' : 'Select all checkbox'),
           },
         }}
       />
@@ -73,7 +79,7 @@ export function TableSelectedAction({
           ...(dense && { ml: 3 }),
         }}
       >
-        {numSelected} selected
+        {selectionLabel ?? `${numSelected} selected`}
       </Typography>
 
       {action && action}

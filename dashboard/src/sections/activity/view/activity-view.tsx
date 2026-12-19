@@ -3,8 +3,9 @@
 import type { TFunction } from 'i18next';
 import type { IFiatPrices } from 'src/types/bitcoin';
 import type { LabelColor } from 'src/components/label';
+import type { Deletion } from 'src/components/transactions';
 import type { Wallet, Account, Invoice, Payment } from 'src/lib/swissknife';
-import type { ITransaction, ITransactionTableFilters } from 'src/types/transaction';
+import type { ActivityRow, ITransaction, ITransactionTableFilters } from 'src/types/transaction';
 
 import { mutate } from 'swr';
 import { sumBy } from 'es-toolkit';
@@ -12,6 +13,7 @@ import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useBoolean, usePopover, useSetState } from 'minimal-shared/hooks';
 
 import Tab from '@mui/material/Tab';
+import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
 import Link from '@mui/material/Link';
 import Tabs from '@mui/material/Tabs';
@@ -21,6 +23,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Tooltip from '@mui/material/Tooltip';
+import Collapse from '@mui/material/Collapse';
 import MenuItem from '@mui/material/MenuItem';
 import MenuList from '@mui/material/MenuList';
 import TableRow from '@mui/material/TableRow';
@@ -32,20 +35,24 @@ import Typography from '@mui/material/Typography';
 import ListItemText from '@mui/material/ListItemText';
 import ToggleButton from '@mui/material/ToggleButton';
 import { alpha, useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import TableContainer from '@mui/material/TableContainer';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { paths } from 'src/routes/paths';
+import { RouterLink } from 'src/routes/components';
 import { useRouter, useSearchParams } from 'src/routes/hooks';
 
 import { compactId } from 'src/utils/format-string';
 import { composeBip21 } from 'src/utils/bitcoin-request';
+import { fDate, fTime, fIsAfter } from 'src/utils/format-time';
 import { shouldFail, handleActionError } from 'src/utils/errors';
-import { fDate, fTime, fIsAfter, fIsBetween } from 'src/utils/format-time';
 import {
   LEDGERS,
   getLedgerLabel,
+  transactionNetwork,
   getCumulativeSeries,
+  transactionWalletName,
   mergeAndSortTransactions,
 } from 'src/utils/transactions';
 
@@ -73,8 +80,13 @@ import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/custom-dialog';
 import { CustomPopover } from 'src/components/custom-popover';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { CleanTransactionsButton } from 'src/components/transactions';
-import { DeleteSelectedTransactionsButton } from 'src/components/transactions/delete-selected-transactions-button';
+import {
+  deletionExclusions,
+  canCleanTransaction,
+  canDeleteTransaction,
+  CleanTransactionsButton,
+  AdminTransactionDeletion,
+} from 'src/components/transactions';
 import {
   useTable,
   emptyRows,
@@ -104,17 +116,6 @@ type ActivityScope = 'wallet' | 'admin';
 type ActivityTransactionKind = 'all' | 'payment' | 'invoice';
 type ActivityRoute = 'activity' | 'adminTransactions';
 
-type ActivityRow = ITransaction & {
-  row_key: string;
-  direction: 'in' | 'out';
-  detail_page_href: string;
-  amount_total_msat: number;
-  description_label: string;
-  account_label: string;
-  wallet_label: string;
-  owner?: { account: Account; wallet: Wallet };
-};
-
 const fallbackFiatPrices: IFiatPrices = { USD: 0, EUR: 0, CHF: 0 };
 
 type ActivityTab = {
@@ -127,15 +128,27 @@ type ActivityTab = {
   analyticColor: string;
 };
 
-const tableHead = (t: TFunction, scope: ActivityScope) => [
-  { id: 'direction', label: t('activity_view.direction'), width: 96 },
-  { id: 'description_label', label: t('transaction_list.description') },
-  ...(scope === 'admin'
+const adminTableHead = (t: TFunction, compact: boolean) => [
+  { id: 'description_label', label: t('activity_view.transaction') },
+  ...(!compact ? [{ id: 'account_label', label: t('activity_view.owner') }] : []),
+  {
+    id: 'amount_total_msat',
+    label: t('transaction_list.amount'),
+    width: compact ? '38%' : '19%',
+    align: 'right' as const,
+  },
+  ...(!compact
     ? [
-        { id: 'account_label', label: t('activity_view.account') },
-        { id: 'wallet_label', label: t('wallet') },
+        { id: 'status', label: t('transaction_list.status'), width: 112 },
+        { id: 'created_at', label: t('transaction_list.created'), width: 124 },
       ]
     : []),
+  { id: '', width: compact ? 40 : 52 },
+];
+
+const walletTableHead = (t: TFunction) => [
+  { id: 'direction', label: t('activity_view.direction'), width: 96 },
+  { id: 'description_label', label: t('transaction_list.description') },
   { id: 'created_at', label: t('transaction_list.created') },
   { id: 'payment_time', label: t('transaction_list.settled') },
   { id: 'amount_total_msat', label: t('transaction_list.amount') },
@@ -205,9 +218,14 @@ function isOpenAmountRequest(tx: ITransaction) {
   );
 }
 
+function walletLabel(wallet?: Wallet) {
+  return transactionWalletName(wallet) || (wallet?.asset ? transactionNetwork(wallet.asset) : '');
+}
+
 function makeRow(
   tx: ITransaction,
   scope: ActivityScope,
+  t: TFunction,
   owner?: ActivityRow['owner']
 ): ActivityRow {
   const direction = txDirection(tx);
@@ -218,15 +236,18 @@ function makeRow(
     account_label: owner
       ? owner.account.display_name || owner.account.identity?.subject || owner.account.id
       : '',
-    wallet_label: owner
-      ? owner.wallet.label || owner.wallet.asset?.name || owner.wallet.id
-      : tx.wallet_id,
+    wallet_label: walletLabel(owner?.wallet),
     direction,
     row_key: `${tx.transaction_type}-${tx.id}`,
     detail_page_href: detailPageHrefForScope(tx, scope),
     amount_total_msat: txAmount(tx),
     description_label:
-      tx.description || (direction === 'in' ? 'Incoming payment' : 'Outgoing payment'),
+      tx.description ||
+      t(
+        direction === 'in'
+          ? 'transaction_details.incoming_invoice'
+          : 'transaction_details.outgoing_payment'
+      ),
   };
 }
 
@@ -235,7 +256,7 @@ function isNeedsAction(tx: ActivityRow) {
 }
 
 function canDeleteRow(tx: ActivityRow, scope: ActivityScope) {
-  return scope === 'admin' || tx.status === 'Failed' || tx.status === 'Expired';
+  return scope === 'admin' ? canDeleteTransaction(tx) : isNeedsAction(tx);
 }
 
 function txMatchesStatus(tx: ActivityRow, status: ActivityLens) {
@@ -254,25 +275,14 @@ function applyFilter({
   dateError: boolean;
   inputData: ActivityRow[];
   filters: ITransactionTableFilters;
-  comparator: (a: any, b: any) => number;
+  comparator: (a: ActivityRow, b: ActivityRow) => number;
 }) {
   const { name, status, ledger, startDate, endDate } = filters;
 
-  const stabilizedThis = inputData.map((el, index) => [el, index] as const);
-
-  stabilizedThis.sort((a, b) => {
-    const order = comparator(a[0], b[0]);
-    if (order !== 0) return order;
-    return a[1] - b[1];
-  });
-
-  inputData = stabilizedThis.map((el) => el[0]);
-
   if (name) {
-    inputData = inputData.filter((tx) => {
-      const value = name.toLowerCase();
-
-      return (
+    const value = name.toLowerCase();
+    inputData = inputData.filter(
+      (tx) =>
         tx.description_label.toLowerCase().includes(value) ||
         tx.ledger.toLowerCase().includes(value) ||
         tx.status.toLowerCase().includes(value) ||
@@ -283,8 +293,7 @@ function applyFilter({
         !!tx.owner?.account.id.toLowerCase().includes(value) ||
         !!tx.owner?.account.identity?.subject.toLowerCase().includes(value) ||
         !!tx.owner?.wallet.ln_address?.username.toLowerCase().includes(value)
-      );
-    });
+    );
   }
 
   if (status !== 'all') {
@@ -295,11 +304,16 @@ function applyFilter({
     inputData = inputData.filter((tx) => ledger.includes(tx.ledger));
   }
 
-  if (!dateError && startDate && endDate) {
-    inputData = inputData.filter((tx) => fIsBetween(tx.created_at, startDate, endDate));
+  if (dateError || startDate?.isValid() === false || endDate?.isValid() === false) return [];
+  if (startDate || endDate) {
+    const from = startDate?.startOf('day').valueOf() ?? -Infinity;
+    const until = endDate?.endOf('day').valueOf() ?? Infinity;
+    inputData = inputData.filter(
+      (tx) => tx.created_at.getTime() >= from && tx.created_at.getTime() <= until
+    );
   }
 
-  return inputData;
+  return [...inputData].sort(comparator);
 }
 
 function normalizeTransactionKind(value: string | null): ActivityTransactionKind {
@@ -339,7 +353,7 @@ export function AdminTransactionsView() {
     <AdminActivityLedger
       kind={kind}
       initialDetailId={id}
-      initialWalletId={walletId}
+      initialWalletId={walletId || null}
       route="adminTransactions"
     />
   );
@@ -416,6 +430,7 @@ function AdminActivityLedger({
   return (
     <RoleBasedGuard permissions={[Permission.READ_TRANSACTION]} hasContent>
       <ActivityLedger
+        key={initialWalletId}
         scope="admin"
         accounts={accounts}
         ownershipError={!!accountsError}
@@ -475,6 +490,13 @@ function ActivityLedger({
   const { t } = useTranslate();
   const theme = useTheme();
   const canWriteTransactions = useHasPermissions(Permission.WRITE_TRANSACTION);
+  const admin = scope === 'admin';
+  const compact = useMediaQuery(theme.breakpoints.down('md'));
+  const showChart = useBoolean(!admin);
+  const [deletion, setDeletion] = useState<Deletion | null>(null);
+  const [walletDeletion, setWalletDeletion] = useState<ActivityRow | null>(null);
+  const deletingWalletRow = useBoolean();
+  const selectable = admin && canWriteTransactions;
   const router = useRouter();
   const table = useTable({
     defaultOrder: 'desc',
@@ -483,9 +505,9 @@ function ActivityLedger({
   });
 
   const [flowLens, setFlowLens] = useState<FlowLens>(kind === 'payment' ? 'expenses' : 'income');
-  const [detailRow, setDetailRow] = useState<ActivityRow | null>(null);
+  const [detailKey, setDetailKey] = useState<string | null>(null);
   const filters = useSetState<ITransactionTableFilters>({
-    name: initialWalletId ?? '',
+    name: '',
     ledger: [],
     status: 'all',
     startDate: null,
@@ -495,8 +517,25 @@ function ActivityLedger({
   const failed = shouldFail(errors, data, isLoading);
   const dateError = fIsAfter(filters.state.startDate, filters.state.endDate);
 
-  const visibleInvoices = useMemo(() => (kind === 'payment' ? [] : invoices), [invoices, kind]);
-  const visiblePayments = useMemo(() => (kind === 'invoice' ? [] : payments), [kind, payments]);
+  // A directory link scopes the whole view, including totals, the drawer and cleanup.
+  const visibleInvoices = useMemo(
+    () =>
+      kind === 'payment'
+        ? []
+        : initialWalletId
+          ? invoices.filter((row) => row.wallet_id === initialWalletId)
+          : invoices,
+    [invoices, kind, initialWalletId]
+  );
+  const visiblePayments = useMemo(
+    () =>
+      kind === 'invoice'
+        ? []
+        : initialWalletId
+          ? payments.filter((row) => row.wallet_id === initialWalletId)
+          : payments,
+    [payments, kind, initialWalletId]
+  );
 
   const owners = useMemo(
     () =>
@@ -511,16 +550,16 @@ function ActivityLedger({
   const rows = useMemo(
     () =>
       mergeAndSortTransactions(visibleInvoices, visiblePayments).map((tx) =>
-        makeRow(tx, scope, owners.get(tx.wallet_id))
+        makeRow(tx, scope, t, owners.get(tx.wallet_id))
       ),
-    [scope, visibleInvoices, visiblePayments, owners]
+    [scope, t, visibleInvoices, visiblePayments, owners]
   );
 
-  useEffect(() => {
-    if (!initialDetailId) return;
-
-    setDetailRow(rows.find((row) => row.id === initialDetailId) ?? null);
-  }, [initialDetailId, rows]);
+  const detailRow =
+    detailKey || initialDetailId
+      ? (rows.find((row) => (detailKey ? row.row_key === detailKey : row.id === initialDetailId)) ??
+        null)
+      : null;
 
   const incomeSeries = useMemo(() => getCumulativeSeries(visibleInvoices), [visibleInvoices]);
   const expensesSeries = useMemo(() => getCumulativeSeries(visiblePayments), [visiblePayments]);
@@ -608,18 +647,37 @@ function ActivityLedger({
   ];
   const analyticTabs = activityTabs.filter((tab) => tab.value !== 'all');
 
-  const dataFiltered = useMemo(
-    () =>
-      applyFilter({
-        inputData: rows,
-        comparator: getComparator(table.order, table.orderBy),
-        filters: filters.state,
-        dateError,
-      }),
-    [rows, table.order, table.orderBy, filters.state, dateError]
-  );
+  const dataFiltered = useMemo(() => {
+    const compare = getComparator(table.order, 'value');
+    const sortValue = (row: ActivityRow) => {
+      const field = row[table.orderBy as keyof ActivityRow];
+      if (field instanceof Date) return field.getTime();
+      return typeof field === 'number' || typeof field === 'string' ? field : '';
+    };
+    return applyFilter({
+      inputData: rows,
+      comparator: (a, b) => compare({ value: sortValue(a) }, { value: sortValue(b) }),
+      filters: filters.state,
+      dateError,
+    });
+  }, [rows, table.order, table.orderBy, filters.state, dateError]);
 
-  const selectedRows = dataFiltered.filter((row) => table.selected.includes(row.row_key));
+  const selectedKeys = new Set(table.selected);
+  const selectedRows = selectedKeys.size
+    ? dataFiltered.filter((row) => selectedKeys.has(row.row_key))
+    : [];
+  const deletable = selectedRows.filter(canDeleteTransaction);
+  const skipped = deletionExclusions(selectedRows, t);
+  const cleanable = selectable ? dataFiltered.filter(canCleanTransaction) : [];
+  const selectAll = (checked: boolean) =>
+    table.onSelectAllRows(
+      checked,
+      dataFiltered.map((row) => row.row_key)
+    );
+  const selectAllLabel =
+    selectedRows.length && selectedRows.length === dataFiltered.length
+      ? t('activity_view.deselect_all')
+      : t('activity_view.select_all', { count: dataFiltered.length });
   const { setSelected, setPage } = table;
   useEffect(() => {
     const visible = new Set(dataFiltered.map((row) => row.row_key));
@@ -638,18 +696,21 @@ function ActivityLedger({
     table.page * table.rowsPerPage + table.rowsPerPage
   );
 
+  const headCells = admin ? adminTableHead(t, compact) : walletTableHead(t);
+  const columnCount = headCells.length + Number(selectable);
   const denseHeight = table.dense ? 56 : 76;
   const canReset =
     !!filters.state.name ||
     !!filters.state.ledger.length ||
     filters.state.status !== 'all' ||
-    (!!filters.state.startDate && !!filters.state.endDate);
-  const notFound = (!dataFiltered.length && canReset) || !dataFiltered.length;
-  const hasFailedOrExpired = rows.some(isNeedsAction);
+    !!filters.state.startDate ||
+    !!filters.state.endDate;
+  const notFound = !dataFiltered.length;
+  const hasFailedOrExpired = !admin && rows.some(isNeedsAction);
   const isAdminTransactionsRoute = route === 'adminTransactions';
   const currentKind = kind === 'all' ? undefined : kind;
   const listHref = isAdminTransactionsRoute
-    ? paths.admin.transactionList(currentKind)
+    ? paths.admin.transactionList(currentKind, initialWalletId ?? undefined)
     : paths.activityList(currentKind, scope);
 
   const getTransactionLength = useCallback(
@@ -680,24 +741,43 @@ function ActivityLedger({
     [filters, table]
   );
 
-  const handleDeleteRow = useCallback(
-    async (row: ActivityRow) => {
-      try {
-        if (row.transaction_type === TransactionType.INVOICE) {
-          await deleteInvoice<true>({ path: { id: row.id }, throwOnError: true });
-        } else {
-          await deletePayment<true>({ path: { id: row.id }, throwOnError: true });
-        }
+  const closeDetail = () => {
+    setDetailKey(null);
+    if (initialDetailId) router.replace(listHref);
+  };
 
-        toast.success(t('transaction_list.delete_success'));
-        setDetailRow((currentRow) => (currentRow?.row_key === row.row_key ? null : currentRow));
-        onCleanSuccess();
-      } catch (error) {
-        handleActionError(error);
+  const requestDeletion = (row: ActivityRow) => {
+    if (admin) {
+      if (canWriteTransactions && canDeleteTransaction(row)) {
+        setDeletion({ mode: 'single', rows: [row], walletId: row.wallet_id });
       }
-    },
-    [onCleanSuccess, t]
-  );
+    } else {
+      setWalletDeletion(row);
+    }
+  };
+
+  const onDeleted = (completed: ActivityRow[]) => {
+    const keys = new Set(completed.map((row) => row.row_key));
+    setSelected((selected) => selected.filter((key) => !keys.has(key)));
+    if (detailRow && keys.has(detailRow.row_key)) closeDetail();
+    onCleanSuccess();
+  };
+
+  const deleteWalletRow = async (row: ActivityRow) => {
+    try {
+      if (row.transaction_type === TransactionType.INVOICE) {
+        await deleteInvoice<true>({ path: { id: row.id }, throwOnError: true });
+      } else {
+        await deletePayment<true>({ path: { id: row.id }, throwOnError: true });
+      }
+
+      toast.success(t('transaction_list.delete_success'));
+      closeDetail();
+      onCleanSuccess();
+    } catch (error) {
+      handleActionError(error);
+    }
+  };
 
   return (
     <DashboardContent maxWidth="xl">
@@ -733,102 +813,153 @@ function ActivityLedger({
                     {t('wallet_view.receive_money')}
                   </Button>
                 )}
-                <Tooltip
-                  title={t('recent_transactions.clean_failed_expired')}
-                  placement="top"
-                  arrow
-                >
-                  <span>
-                    <CleanTransactionsButton
-                      scope={scope}
-                      walletId={walletId}
-                      onSuccess={onCleanSuccess}
-                      transactionType={transactionTypeForKind(kind)}
-                      buttonProps={{
-                        color: 'error',
-                        variant: 'outlined',
-                        disabled:
-                          !hasFailedOrExpired || (scope === 'admin' && !canWriteTransactions),
-                        startIcon: <Iconify icon="solar:trash-bin-trash-bold" />,
-                      }}
+                {admin && (
+                  <>
+                    <Button
+                      color="inherit"
+                      variant="outlined"
+                      onClick={showChart.onToggle}
+                      aria-expanded={showChart.value}
+                      startIcon={<Iconify icon="solar:chart-2-bold-duotone" />}
                     >
-                      {t('clean')}
-                    </CleanTransactionsButton>
-                  </span>
-                </Tooltip>
+                      {t('activity_view.flow_title')}
+                    </Button>
+                    {canWriteTransactions && (
+                      <Button
+                        color="error"
+                        variant="outlined"
+                        disabled={!cleanable.length || !!selectedRows.length}
+                        onClick={() =>
+                          setDeletion({
+                            mode: 'clean',
+                            rows: cleanable,
+                            walletId: initialWalletId ?? undefined,
+                            filtered: canReset || kind !== 'all',
+                          })
+                        }
+                        startIcon={<Iconify icon="solar:trash-bin-trash-bold" />}
+                      >
+                        {t('activity_view.clean')}
+                      </Button>
+                    )}
+                  </>
+                )}
+                {!admin && (
+                  <Tooltip
+                    title={t('recent_transactions.clean_failed_expired')}
+                    placement="top"
+                    arrow
+                  >
+                    <span>
+                      <CleanTransactionsButton
+                        walletId={walletId}
+                        onSuccess={onCleanSuccess}
+                        transactionType={transactionTypeForKind(kind)}
+                        buttonProps={{
+                          color: 'error',
+                          variant: 'outlined',
+                          disabled: !hasFailedOrExpired,
+                          startIcon: <Iconify icon="solar:trash-bin-trash-bold" />,
+                        }}
+                      >
+                        {t('clean')}
+                      </CleanTransactionsButton>
+                    </span>
+                  </Tooltip>
+                )}
               </Stack>
             }
             sx={{ mb: { xs: 3, md: 5 } }}
           />
 
           <Stack spacing={3}>
-            <Card>
-              <Scrollbar>
+            {initialWalletId && (
+              <Chip
+                color="info"
+                variant="soft"
+                sx={{ alignSelf: 'flex-start', maxWidth: 1 }}
+                title={initialWalletId}
+                label={t('activity_view.wallet_scope', {
+                  wallet: [
+                    walletLabel(owners.get(initialWalletId)?.wallet),
+                    compactId(initialWalletId),
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                })}
+                onDelete={() => router.replace(paths.admin.transactionList(currentKind))}
+              />
+            )}
+            {(!admin || !compact || showChart.value) && (
+              <Card>
+                <Scrollbar>
+                  <Stack
+                    direction="row"
+                    divider={
+                      <Divider orientation="vertical" flexItem sx={{ borderStyle: 'dashed' }} />
+                    }
+                    sx={{ py: 2 }}
+                  >
+                    {analyticTabs.map((tab) => (
+                      <ItemAnalytic
+                        key={tab.title}
+                        title={tab.title}
+                        total={getTransactionLength(tab.value)}
+                        percent={getPercentByStatus(tab.value)}
+                        price={getTotalAmount(tab.value)}
+                        icon={tab.icon}
+                        color={tab.analyticColor}
+                        countSuffix={tab.suffix}
+                        compact
+                      />
+                    ))}
+                  </Stack>
+                </Scrollbar>
+              </Card>
+            )}
+
+            <Collapse in={showChart.value} unmountOnExit>
+              <Card sx={{ p: 3 }}>
                 <Stack
-                  direction="row"
-                  divider={
-                    <Divider orientation="vertical" flexItem sx={{ borderStyle: 'dashed' }} />
-                  }
-                  sx={{ py: 2 }}
+                  direction={{ xs: 'column', md: 'row' }}
+                  spacing={3}
+                  sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between' }}
                 >
-                  {analyticTabs.map((tab) => (
-                    <ItemAnalytic
-                      key={tab.title}
-                      title={tab.title}
-                      total={getTransactionLength(tab.value)}
-                      percent={getPercentByStatus(tab.value)}
-                      price={getTotalAmount(tab.value)}
-                      icon={tab.icon}
-                      color={tab.analyticColor}
-                      countSuffix={tab.suffix}
-                      compact
-                    />
-                  ))}
-                </Stack>
-              </Scrollbar>
-            </Card>
+                  <Stack spacing={0.5}>
+                    <Typography variant="h6">{t('activity_view.flow_title')}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {t('activity_view.flow_subheader')}
+                    </Typography>
+                  </Stack>
 
-            <Card sx={{ p: 3 }}>
-              <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={3}
-                sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between' }}
-              >
-                <Stack spacing={0.5}>
-                  <Typography variant="h6">{t('activity_view.flow_title')}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('activity_view.flow_subheader')}
-                  </Typography>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={flowLens}
+                    onChange={(_, value) => value && setFlowLens(value)}
+                  >
+                    <ToggleButton value="income">{t('wallet_view.income')}</ToggleButton>
+                    <ToggleButton value="expenses">{t('wallet_view.expenses')}</ToggleButton>
+                  </ToggleButtonGroup>
                 </Stack>
 
-                <ToggleButtonGroup
-                  exclusive
-                  size="small"
-                  value={flowLens}
-                  onChange={(_, value) => value && setFlowLens(value)}
-                >
-                  <ToggleButton value="income">{t('wallet_view.income')}</ToggleButton>
-                  <ToggleButton value="expenses">{t('wallet_view.expenses')}</ToggleButton>
-                </ToggleButtonGroup>
-              </Stack>
-
-              {chartSeries[0].data.length ? (
-                <Chart
-                  type="area"
-                  series={chartSeries}
-                  options={chartOptions}
-                  sx={{ height: 300, mt: 3 }}
-                />
-              ) : (
-                <EmptyContent
-                  title={t('activity_view.empty_chart')}
-                  description={t('activity_view.empty_chart_description')}
-                  sx={{ py: 5 }}
-                />
-              )}
-            </Card>
-
-            <Card>
+                {chartSeries[0].data.length ? (
+                  <Chart
+                    type="area"
+                    series={chartSeries}
+                    options={chartOptions}
+                    sx={{ height: 300, mt: 3 }}
+                  />
+                ) : (
+                  <EmptyContent
+                    title={t('activity_view.empty_chart')}
+                    description={t('activity_view.empty_chart_description')}
+                    sx={{ py: 5 }}
+                  />
+                )}
+              </Card>
+            </Collapse>
+            <Card sx={admin ? { overflow: 'clip' } : undefined}>
               <Tabs
                 value={filters.state.status}
                 onChange={handleFilterStatus}
@@ -866,6 +997,8 @@ function ActivityLedger({
                 </Alert>
               )}
               <TransactionTableToolbar
+                admin={admin}
+                compact={admin && compact}
                 filters={filters}
                 onResetPage={table.onResetPage}
                 dateError={dateError}
@@ -882,52 +1015,102 @@ function ActivityLedger({
               )}
 
               <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
-                {scope === 'admin' && canWriteTransactions && (
+                {selectable && (
                   <TableSelectedAction
-                    dense={table.dense}
+                    sx={{
+                      position: 'sticky',
+                      top: {
+                        xs: 'var(--layout-header-mobile-height)',
+                        lg: 'var(--layout-header-desktop-height)',
+                      },
+                      bgcolor: 'background.paper',
+                      borderBlock: '1px solid',
+                      borderColor: 'divider',
+                      height: 'auto',
+                      minHeight: 58,
+                      flexWrap: 'wrap',
+                      py: 1,
+                      gap: 0.5,
+                      '& .MuiTypography-root': { color: 'text.primary', ml: 0.5 },
+                    }}
                     numSelected={selectedRows.length}
                     rowCount={dataFiltered.length}
-                    onSelectAllRows={(checked) =>
-                      table.onSelectAllRows(
-                        checked,
-                        dataFiltered.map((row) => row.row_key)
-                      )
-                    }
+                    selectAllLabel={selectAllLabel}
+                    selectionLabel={t('activity_view.selected', { count: selectedRows.length })}
+                    onSelectAllRows={selectAll}
                     action={
-                      <DeleteSelectedTransactionsButton
-                        transactions={selectedRows}
-                        onDeleted={(completed) => {
-                          const keys = new Set(
-                            completed.map((tx) => `${tx.transaction_type}-${tx.id}`)
-                          );
-                          setSelected((selected) => selected.filter((key) => !keys.has(key)));
-                          setDetailRow((current) =>
-                            current && keys.has(current.row_key) ? null : current
-                          );
-                          onCleanSuccess();
-                        }}
-                      />
+                      <>
+                        {compact ? (
+                          <IconButton
+                            size="small"
+                            aria-label={t('activity_view.clear')}
+                            onClick={() => setSelected([])}
+                          >
+                            <Iconify icon="mingcute:close-line" />
+                          </IconButton>
+                        ) : (
+                          <Button color="inherit" size="small" onClick={() => setSelected([])}>
+                            {t('activity_view.clear')}
+                          </Button>
+                        )}
+                        <Button
+                          color="error"
+                          variant="soft"
+                          size="small"
+                          disabled={!deletable.length}
+                          aria-label={`${t('activity_view.delete_selected')} (${deletable.length})`}
+                          onClick={() =>
+                            setDeletion({
+                              mode: 'selected',
+                              rows: selectedRows,
+                              walletId: initialWalletId ?? undefined,
+                            })
+                          }
+                          startIcon={
+                            compact ? undefined : <Iconify icon="solar:trash-bin-trash-bold" />
+                          }
+                        >
+                          {compact ? t('delete') : t('activity_view.delete_selected')} (
+                          {deletable.length})
+                        </Button>
+                        {skipped && (
+                          <Typography variant="caption" sx={{ width: 1, px: 1 }} role="status">
+                            {skipped}
+                          </Typography>
+                        )}
+                      </>
                     }
                   />
                 )}
                 <Scrollbar>
                   <Table
                     size={table.dense ? 'small' : 'medium'}
-                    sx={{ minWidth: scope === 'admin' ? 1200 : 960 }}
+                    sx={
+                      admin
+                        ? {
+                            tableLayout: 'fixed',
+                            '& th, & td': { px: { xs: 0.75, sm: 1.5 } },
+                            '& .MuiTableCell-paddingCheckbox': { width: 44, px: 0.5 },
+                            '& .MuiTableSortLabel-root': { maxWidth: 1 },
+                            '& td:last-of-type': { px: 0.75 },
+                          }
+                        : { minWidth: 960 }
+                    }
                   >
                     <TableHeadCustom
+                      sx={
+                        selectedRows.length
+                          ? { '& .MuiCheckbox-root': { visibility: 'hidden' } }
+                          : undefined
+                      }
                       order={table.order}
                       orderBy={table.orderBy}
-                      headCells={tableHead(t, scope)}
+                      headCells={headCells}
                       rowCount={dataFiltered.length}
                       numSelected={selectedRows.length}
                       onSort={table.onSort}
-                      onSelectAllRows={(checked) =>
-                        table.onSelectAllRows(
-                          checked,
-                          dataFiltered.map((row) => row.row_key)
-                        )
-                      }
+                      selectAllLabel={selectAllLabel}
+                      onSelectAllRows={selectable ? selectAll : undefined}
                     />
 
                     <TableBody>
@@ -936,22 +1119,26 @@ function ActivityLedger({
                           key={row.row_key}
                           row={row}
                           scope={scope}
-                          selected={table.selected.includes(row.row_key)}
-                          onSelectRow={() => table.onSelectRow(row.row_key)}
-                          onOpenRow={() => setDetailRow(row)}
+                          compact={compact}
+                          selected={selectedKeys.has(row.row_key)}
+                          onSelectRow={
+                            selectable ? () => table.onSelectRow(row.row_key) : undefined
+                          }
+                          onOpenRow={() => setDetailKey(row.row_key)}
                           canDelete={
                             canDeleteRow(row, scope) && (scope !== 'admin' || canWriteTransactions)
                           }
-                          onDeleteRow={() => handleDeleteRow(row)}
+                          onDeleteRow={() => requestDeletion(row)}
                         />
                       ))}
 
                       <TableEmptyRows
+                        colSpan={columnCount}
                         height={denseHeight}
                         emptyRows={emptyRows(table.page, table.rowsPerPage, dataFiltered.length)}
                       />
 
-                      <TableNoData notFound={notFound} />
+                      <TableNoData colSpan={columnCount} notFound={notFound} />
                     </TableBody>
                   </Table>
                 </Scrollbar>
@@ -969,6 +1156,36 @@ function ActivityLedger({
             </Card>
           </Stack>
 
+          {admin && canWriteTransactions && deletion && (
+            <AdminTransactionDeletion
+              request={deletion}
+              onClose={() => setDeletion(null)}
+              onDeleted={onDeleted}
+            />
+          )}
+          {walletDeletion && (
+            <ConfirmDialog
+              open
+              onClose={() => setWalletDeletion(null)}
+              title={t('delete')}
+              content={t('confirm_delete')}
+              action={
+                <Button
+                  variant="contained"
+                  color="error"
+                  loading={deletingWalletRow.value}
+                  onClick={async () => {
+                    deletingWalletRow.onTrue();
+                    await deleteWalletRow(walletDeletion);
+                    deletingWalletRow.onFalse();
+                    setWalletDeletion(null);
+                  }}
+                >
+                  {t('delete')}
+                </Button>
+              }
+            />
+          )}
           <TransactionQuickDrawer
             row={detailRow}
             title={detailRow?.description_label}
@@ -978,13 +1195,10 @@ function ActivityLedger({
               canDeleteRow(detailRow, scope) &&
               (scope !== 'admin' || canWriteTransactions)
             }
-            onDeleteRow={detailRow ? () => handleDeleteRow(detailRow) : undefined}
-            onClose={() => {
-              setDetailRow(null);
-              if (initialDetailId) {
-                router.push(listHref);
-              }
-            }}
+            admin={admin}
+            owner={detailRow?.owner}
+            onDeleteRow={detailRow ? () => requestDeletion(detailRow) : undefined}
+            onClose={closeDetail}
           />
         </>
       )}
@@ -997,6 +1211,7 @@ function ActivityLedger({
 function ActivityTableRow({
   row,
   scope,
+  compact,
   selected,
   onSelectRow,
   onOpenRow,
@@ -1005,18 +1220,18 @@ function ActivityTableRow({
 }: {
   row: ActivityRow;
   scope: ActivityScope;
+  compact: boolean;
   selected: boolean;
-  onSelectRow: VoidFunction;
+  onSelectRow?: VoidFunction;
   onOpenRow: VoidFunction;
   canDelete: boolean;
-  onDeleteRow: () => Promise<void>;
+  onDeleteRow: VoidFunction;
 }) {
   const { t } = useTranslate();
   const canReadWallets = useHasPermissions(Permission.READ_WALLET);
   const router = useRouter();
   const popover = usePopover();
-  const confirm = useBoolean();
-  const isDeleting = useBoolean();
+
   const invoice = row.transaction_type === TransactionType.INVOICE ? (row as Invoice) : null;
   const payment = row.transaction_type === TransactionType.PAYMENT ? (row as Payment) : null;
   const invoiceBolt11 = invoice?.ln_invoice?.bolt11;
@@ -1028,173 +1243,190 @@ function ActivityTableRow({
   const explorerUrl = txExplorerUrl(payment?.bitcoin?.txid || txidFromOutpoint(invoiceOutpoint));
   const methodLabel = getLedgerLabel(row.ledger, t);
   const isOpenAmount = isOpenAmountRequest(row);
+  const admin = scope === 'admin';
+  const direction = (
+    <Label color={directionColor(row.direction)}>
+      {row.direction === 'in' ? t('activity_view.in') : t('activity_view.out')}
+    </Label>
+  );
+  const description = (
+    <Typography
+      variant="body2"
+      noWrap
+      title={row.description_label}
+      sx={{ maxWidth: admin ? 1 : 240 }}
+    >
+      {row.description_label}
+    </Typography>
+  );
+  const walletText = row.wallet_label || compactId(row.wallet_id);
+  const owner = (
+    <Stack sx={{ minWidth: 0 }}>
+      {row.owner && (
+        <Typography variant="body2" noWrap>
+          <Link
+            component={RouterLink}
+            color="inherit"
+            underline="hover"
+            href={paths.admin.account(row.owner.account.id)}
+            onClick={(event) => event.stopPropagation()}
+            title={`${row.account_label} (${row.owner.account.id})`}
+          >
+            {row.account_label}
+          </Link>
+        </Typography>
+      )}
+      <Typography
+        variant={row.owner ? 'caption' : 'body2'}
+        color="text.secondary"
+        noWrap
+        title={row.wallet_label ? `${walletText} (${row.wallet_id})` : row.wallet_id}
+      >
+        {canReadWallets ? (
+          <Link
+            component={RouterLink}
+            color="inherit"
+            underline="hover"
+            href={paths.admin.wallet(row.wallet_id)}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {walletText}
+          </Link>
+        ) : (
+          walletText
+        )}
+      </Typography>
+    </Stack>
+  );
+  const amount = isOpenAmount ? (
+    <Typography variant="body2" color="text.secondary">
+      {t('wallet_view.open_amount')}
+    </Typography>
+  ) : (
+    <Stack
+      direction="row"
+      spacing={0.25}
+      sx={{
+        alignItems: 'center',
+        justifyContent: admin ? 'flex-end' : 'flex-start',
+        color: row.direction === 'in' ? 'success.main' : 'warning.main',
+        fontVariantNumeric: 'tabular-nums',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      <Typography variant="body2" color="inherit">
+        {row.direction === 'in' ? '+' : '-'}
+      </Typography>
+      <SatsWithIcon amountMSats={row.amount_total_msat} variant="body2" color="inherit" />
+    </Stack>
+  );
+  const status = (
+    <Label variant="soft" color={statusColor(row.status)}>
+      {t(`transaction_details.${row.status.toLowerCase()}`, { defaultValue: row.status })}
+    </Label>
+  );
+  const created = (
+    <ListItemText
+      primary={fDate(row.created_at)}
+      secondary={fTime(row.created_at)}
+      slotProps={{
+        primary: { noWrap: true, sx: { typography: 'body2' } },
+        secondary: { sx: { typography: 'caption', color: 'text.secondary' } },
+      }}
+    />
+  );
 
   return (
     <>
       <TableRow hover selected={selected} onClick={onOpenRow} sx={{ cursor: 'pointer' }}>
-        <TableCell padding="checkbox">
-          <Checkbox
-            checked={selected}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelectRow();
-            }}
-          />
-        </TableCell>
-
-        <TableCell>
-          <Label color={directionColor(row.direction)}>
-            {row.direction === 'in' ? t('activity_view.in') : t('activity_view.out')}
-          </Label>
-        </TableCell>
-
-        <TableCell>
-          <ListItemText
-            primary={row.description_label}
-            sx={{ maxWidth: 240 }}
-            slotProps={{
-              primary: {
-                noWrap: true,
-                title: row.description_label,
-                sx: { typography: 'body2' },
-              },
-              secondary: { sx: { typography: 'caption', color: 'text.disabled' } },
-            }}
-          />
-        </TableCell>
-
-        {scope === 'admin' && (
+        {onSelectRow && (
+          <TableCell padding="checkbox">
+            <Checkbox
+              checked={selected}
+              slotProps={{
+                input: {
+                  'aria-label': t('activity_view.select_row', {
+                    transaction: row.description_label,
+                  }),
+                },
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSelectRow();
+              }}
+            />
+          </TableCell>
+        )}
+        {admin ? (
           <>
             <TableCell>
-              {row.owner ? (
-                <ListItemText
-                  sx={{ maxWidth: 180 }}
-                  primary={
-                    <Link
-                      color="inherit"
-                      href={paths.admin.account(row.owner.account.id)}
-                      onClick={(event) => event.stopPropagation()}
-                      title={`${row.account_label} (${row.owner.account.id})`}
-                    >
-                      {row.account_label}
-                    </Link>
-                  }
-                  secondary={compactId(row.owner.account.id)}
-                  slotProps={{
-                    primary: { noWrap: true, sx: { typography: 'body2' } },
-                    secondary: { sx: { typography: 'caption' } },
-                  }}
-                />
-              ) : (
-                <Typography variant="body2" color="text.secondary">
-                  {t('activity_view.account_unavailable')}
-                </Typography>
+              <Stack spacing={0.5}>
+                {description}
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                  {direction}
+                  <Typography variant="caption" color="text.secondary" noWrap>
+                    {methodLabel}
+                  </Typography>
+                </Stack>
+                {compact && owner}
+              </Stack>
+            </TableCell>
+            {!compact && <TableCell>{owner}</TableCell>}
+            <TableCell align="right">
+              {amount}
+              {compact && (
+                <Stack spacing={0.5} sx={{ mt: 0.5, alignItems: 'flex-end' }}>
+                  {status}
+                  <Typography variant="caption" color="text.secondary">
+                    {fDate(row.created_at)}
+                  </Typography>
+                </Stack>
               )}
             </TableCell>
+            {!compact && (
+              <>
+                <TableCell>{status}</TableCell>
+                <TableCell>{created}</TableCell>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <TableCell>{direction}</TableCell>
+            <TableCell>{description}</TableCell>
+            <TableCell>{created}</TableCell>
             <TableCell>
               <ListItemText
-                sx={{ maxWidth: 180 }}
-                primary={
-                  canReadWallets ? (
-                    <Link
-                      color="inherit"
-                      href={paths.admin.wallet(row.wallet_id)}
-                      onClick={(event) => event.stopPropagation()}
-                      title={`${row.wallet_label} (${row.wallet_id})`}
-                    >
-                      {row.wallet_label}
-                    </Link>
-                  ) : (
-                    row.wallet_label
-                  )
-                }
-                secondary={
-                  row.owner
-                    ? [
-                        row.owner.wallet.asset?.display_ticker,
-                        row.owner.wallet.asset?.network,
-                        compactId(row.wallet_id),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : undefined
-                }
+                primary={fDate(row.payment_time)}
+                secondary={fTime(row.payment_time)}
                 slotProps={{
                   primary: { noWrap: true, sx: { typography: 'body2' } },
-                  secondary: { sx: { typography: 'caption' } },
+                  secondary: { sx: { typography: 'caption', color: 'text.disabled' } },
                 }}
               />
             </TableCell>
+            <TableCell>{amount}</TableCell>
+            <TableCell>
+              <Label
+                variant="soft"
+                color={
+                  (row.ledger === 'Lightning' && 'secondary') ||
+                  (row.ledger === 'Internal' && 'primary') ||
+                  'default'
+                }
+              >
+                {methodLabel}
+              </Label>
+            </TableCell>
+            <TableCell>{status}</TableCell>
           </>
         )}
-
-        <TableCell>
-          <ListItemText
-            primary={fDate(row.created_at)}
-            secondary={fTime(row.created_at)}
-            slotProps={{
-              primary: { noWrap: true, sx: { typography: 'body2' } },
-              secondary: { sx: { typography: 'caption', color: 'text.disabled' } },
-            }}
-          />
-        </TableCell>
-
-        <TableCell>
-          <ListItemText
-            primary={fDate(row.payment_time)}
-            secondary={fTime(row.payment_time)}
-            slotProps={{
-              primary: { noWrap: true, sx: { typography: 'body2' } },
-              secondary: { sx: { typography: 'caption', color: 'text.disabled' } },
-            }}
-          />
-        </TableCell>
-
-        <TableCell>
-          {isOpenAmount ? (
-            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-              {t('wallet_view.open_amount')}
-            </Typography>
-          ) : (
-            <Stack
-              direction="row"
-              spacing={0.25}
-              sx={{
-                alignItems: 'center',
-                color: row.direction === 'in' ? 'success.main' : 'warning.main',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Typography variant="body2" color="inherit">
-                {row.direction === 'in' ? '+' : '-'}
-              </Typography>
-              <SatsWithIcon amountMSats={row.amount_total_msat} variant="body2" color="inherit" />
-            </Stack>
-          )}
-        </TableCell>
-
-        <TableCell>
-          <Label
-            variant="soft"
-            color={
-              (row.ledger === 'Lightning' && 'secondary') ||
-              (row.ledger === 'Internal' && 'primary') ||
-              'default'
-            }
-          >
-            {methodLabel}
-          </Label>
-        </TableCell>
-
-        <TableCell>
-          <Label variant="soft" color={statusColor(row.status)}>
-            {row.status}
-          </Label>
-        </TableCell>
 
         <TableCell align="right" sx={{ px: 1 }}>
           <IconButton
             color={popover.open ? 'inherit' : 'default'}
+            size={compact && admin ? 'small' : 'medium'}
+            aria-label={t('activity_view.actions', { transaction: row.description_label })}
             onClick={(event) => {
               event.stopPropagation();
               popover.onOpen(event);
@@ -1258,7 +1490,7 @@ function ActivityTableRow({
 
               <MenuItem
                 onClick={() => {
-                  confirm.onTrue();
+                  onDeleteRow();
                   popover.onClose();
                 }}
                 sx={{ color: 'error.main' }}
@@ -1270,28 +1502,6 @@ function ActivityTableRow({
           )}
         </MenuList>
       </CustomPopover>
-
-      <ConfirmDialog
-        open={confirm.value}
-        onClose={confirm.onFalse}
-        title={t('delete')}
-        content={t('confirm_delete')}
-        action={
-          <Button
-            variant="contained"
-            color="error"
-            loading={isDeleting.value}
-            onClick={async () => {
-              isDeleting.onTrue();
-              await onDeleteRow();
-              isDeleting.onFalse();
-              confirm.onFalse();
-            }}
-          >
-            {t('delete')}
-          </Button>
-        }
-      />
     </>
   );
 }

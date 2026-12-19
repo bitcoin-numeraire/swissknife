@@ -248,6 +248,35 @@ mod delete {
     }
 
     #[tokio::test]
+    async fn bulk_delete_intersects_ids_wallet_and_reviewed_status() {
+        let app = app().await;
+        let token = app.admin_token().await;
+        let wallet = app.create_wallet(token, "inv-selected").await;
+        let other = app.create_wallet(token, "inv-other").await;
+        let selected = new_invoice(app, token, wallet.id, 1_000).await;
+        let unselected = new_invoice(app, token, wallet.id, 2_000).await;
+        let outside = new_invoice(app, token, other.id, 3_000).await;
+        let path = format!(
+            "/v1/invoices?ids={}&ids={}&wallet_id={}",
+            selected.id, outside.id, wallet.id
+        );
+
+        for (status, expected) in [("Expired", 0), ("Pending", 1)] {
+            let result = app
+                .api()
+                .delete(&format!("{path}&status={status}"), Auth::Bearer(token))
+                .await;
+            assert_status(&result, StatusCode::OK);
+            assert_eq!(result.parse::<u64>(), expected);
+        }
+
+        for id in [unselected.id, outside.id] {
+            let retained = app.api().get(&format!("/v1/invoices/{id}"), Auth::Bearer(token)).await;
+            assert_status(&retained, StatusCode::OK);
+        }
+    }
+
+    #[tokio::test]
     async fn bulk_deletes_by_wallet_filter() {
         let app = app().await;
         let token = app.admin_token().await;
