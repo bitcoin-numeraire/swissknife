@@ -89,6 +89,8 @@ the local test CAs. Bootstrap issues one-year leaf certificates for localhost an
 stop it with `make itest-down`, move `tests/itest/runtime` aside, then run
 `make itest-up` to regenerate credentials while retaining the Docker volumes.
 
+Compose publishes the fixture services on `127.0.0.1` by default. If another machine needs to reach these fixtures, set `SWISSKNIFE_ITEST_BIND_ADDRESS` to the specific interface address for that run. Containers still use the private Compose network.
+
 Every compose host port is overridable with a `SWISSKNIFE_ITEST_*_PORT`
 variable. When another regtest environment is already using the defaults, also
 override the corresponding SwissKnife endpoint (for example
