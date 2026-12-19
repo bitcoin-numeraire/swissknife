@@ -72,9 +72,37 @@ pub struct ClnGrpcClient {
     maxfee: Option<u64>,
     retry_for: Option<u32>,
     network: BtcNetwork,
+    legacy_txprepare: bool,
+}
+
+// Before v26.12 cln-grpc serialized OutputDesc.amount as "<n>msat".
+// v26.12 forwards the raw number to txprepare, which reads it as sats,
+// even though the protobuf field is still named msat.
+fn uses_legacy_txprepare(version: &str) -> bool {
+    let mut parts = version.trim_start_matches('v').split('.');
+    let year = parts.next().and_then(|s| s.parse::<u32>().ok());
+    let month = parts.next().and_then(|s| s.get(..2)?.parse::<u32>().ok());
+    year.zip(month).is_some_and(|release| release < (26, 12))
+}
+
+fn matches_withdrawal(outputs: &[bitcoin::TxOut], destination: &bitcoin::Script, amount_sat: u64) -> bool {
+    let mut matching = outputs
+        .iter()
+        .filter(|out| out.script_pubkey.as_script() == destination);
+    matching.next().is_some_and(|out| out.value.to_sat() == amount_sat) && matching.next().is_none()
 }
 
 impl ClnGrpcClient {
+    fn bitcoin_network(&self) -> Network {
+        match self.network {
+            BtcNetwork::Bitcoin => Network::Bitcoin,
+            BtcNetwork::Testnet | BtcNetwork::Testnet4 => Network::Testnet,
+            BtcNetwork::Regtest => Network::Regtest,
+            BtcNetwork::Signet => Network::Signet,
+            BtcNetwork::Simnet => Network::Regtest, // Simnet uses regtest address format
+        }
+    }
+
     pub async fn new(config: ClnClientConfig) -> Result<Self, LightningError> {
         let mut client = Self::connect(&config).await?;
         let node = client
@@ -89,6 +117,7 @@ impl ClnGrpcClient {
             maxfee: config.maxfee,
             retry_for: Some(config.payment_timeout.as_secs() as u32),
             network: parse_network(&node.network),
+            legacy_txprepare: uses_legacy_txprepare(&node.version),
         })
     }
 
@@ -392,6 +421,17 @@ impl BitcoinWallet for ClnGrpcClient {
             style: Some(feerate::Style::Perkb(rate * 1000)),
         });
 
+        let destination = Address::from_str(&address)
+            .and_then(|address| address.require_network(self.bitcoin_network()))
+            .map_err(|e| BitcoinError::Address(e.to_string()))?
+            .script_pubkey();
+        let output_amount = if self.legacy_txprepare {
+            amount_sat
+                .checked_mul(1000)
+                .ok_or_else(|| BitcoinError::PrepareTransaction("Amount overflow".into()))?
+        } else {
+            amount_sat
+        };
         let response = client
             .tx_prepare(TxprepareRequest {
                 feerate,
@@ -399,26 +439,42 @@ impl BitcoinWallet for ClnGrpcClient {
                 utxos: vec![],
                 outputs: vec![OutputDesc {
                     address,
-                    amount: Some(Amount {
-                        msat: amount_sat * 1000,
-                    }),
+                    amount: Some(Amount { msat: output_amount }),
                 }],
             })
             .await
             .map_err(|e| BitcoinError::PrepareTransaction(e.message().to_string()))?
             .into_inner();
 
-        let psbt_v0 = client
-            .set_psbt_version(SetpsbtversionRequest {
-                psbt: response.psbt.clone(),
-                version: 0,
-            })
-            .await
-            .map_err(|e| BitcoinError::PrepareTransaction(e.message().to_string()))?
-            .into_inner();
+        // Verify the actual output even if a patched node uses different units.
+        let checked_fee = async {
+            let psbt_v0 = client
+                .set_psbt_version(SetpsbtversionRequest {
+                    psbt: response.psbt.clone(),
+                    version: 0,
+                })
+                .await
+                .map_err(|e| BitcoinError::PrepareTransaction(e.message().to_string()))?
+                .into_inner();
 
-        let psbt = parse_psbt(&psbt_v0.psbt)?;
-        let fee = psbt.fee().map_err(|e| BitcoinError::ParsePsbt(e.to_string()))?;
+            let psbt = parse_psbt(&psbt_v0.psbt)?;
+            if !matches_withdrawal(&psbt.unsigned_tx.output, &destination, amount_sat) {
+                return Err(BitcoinError::PrepareTransaction(
+                    "CLN prepared an unexpected withdrawal output".into(),
+                ));
+            }
+            psbt.fee().map_err(|e| BitcoinError::ParsePsbt(e.to_string()))
+        }
+        .await;
+        let fee = match checked_fee {
+            Ok(fee) => fee,
+            Err(err) => {
+                if let Err(discard) = client.tx_discard(TxdiscardRequest { txid: response.txid }).await {
+                    tracing::warn!(%discard, "Failed to discard invalid CLN transaction");
+                }
+                return Err(err);
+            }
+        };
 
         Ok(BtcPreparedTransaction {
             txid: hex::encode(&response.txid),
@@ -472,13 +528,7 @@ impl BitcoinWallet for ClnGrpcClient {
             return Ok(None);
         };
 
-        let network = match self.network {
-            BtcNetwork::Bitcoin => Network::Bitcoin,
-            BtcNetwork::Testnet | BtcNetwork::Testnet4 => Network::Testnet,
-            BtcNetwork::Regtest => Network::Regtest,
-            BtcNetwork::Signet => Network::Signet,
-            BtcNetwork::Simnet => Network::Regtest, // Simnet uses regtest address format
-        };
+        let network = self.bitcoin_network();
 
         let outputs: Result<Vec<_>, BitcoinError> = transaction
             .outputs
@@ -666,5 +716,33 @@ impl BitcoinWallet for ClnGrpcClient {
 
     fn network(&self) -> BtcNetwork {
         self.network
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn txprepare_units_changed_in_cln_26_12() {
+        assert!(uses_legacy_txprepare("v26.06.12"));
+        assert!(uses_legacy_txprepare("v25.12"));
+        assert!(!uses_legacy_txprepare("v26.12"));
+        assert!(!uses_legacy_txprepare("v26.12.1"));
+        assert!(!uses_legacy_txprepare("27.03rc1"));
+    }
+
+    #[test]
+    fn withdrawal_requires_one_exact_destination_output() {
+        let dest = ScriptBuf::from_bytes(vec![0x51]);
+        let output = |sat| bitcoin::TxOut {
+            value: bitcoin::Amount::from_sat(sat),
+            script_pubkey: dest.clone(),
+        };
+        assert!(matches_withdrawal(&[output(200_000)], &dest, 200_000));
+        assert!(!matches_withdrawal(&[output(200_000_000)], &dest, 200_000));
+        assert!(!matches_withdrawal(&[output(200)], &dest, 200_000));
+        assert!(!matches_withdrawal(&[output(200_000), output(1)], &dest, 200_000));
+        assert!(!matches_withdrawal(&[output(200_000)], &ScriptBuf::new(), 200_000));
     }
 }
