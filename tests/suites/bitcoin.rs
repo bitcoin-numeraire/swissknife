@@ -478,9 +478,10 @@ mod withdraw {
         assert_eq!(balance.fees_paid_msat, fee_msat);
 
         // The sats actually landed at the external address on-chain.
-        assert!(
-            received_by_address(&target).await >= 200_000,
-            "the withdrawal was broadcast and confirmed on-chain"
+        assert_eq!(
+            received_by_address(&target).await,
+            amount_msat / 1000,
+            "the recipient must receive exactly the requested sats"
         );
     }
 
