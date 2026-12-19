@@ -29,7 +29,7 @@ const colorVariants = [
       '&:hover': {
         borderColor: varAlpha(
           theme.vars.palette[colorKey].mainChannel,
-          theme.vars.opacity.outlined.border
+          theme.vars.opacity.outlinedBorder
         ),
         backgroundColor: varAlpha(
           theme.vars.palette[colorKey].mainChannel,

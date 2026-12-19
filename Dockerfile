@@ -1,4 +1,4 @@
-FROM rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8 AS chef
+FROM rust:1.100.1-trixie@sha256:a3425cc9e3be1e8aca3742fa9d3e149779c8c53f444da067f6747d5d0d6af882 AS chef
 # The published cargo-chef lockfile pins vulnerable crossbeam-epoch.
 # Keep the tool version fixed while resolving compatible security fixes.
 RUN apt-get update && \
@@ -36,7 +36,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cp /app/target/release/swissknife /tmp/swissknife
 
 # Node.js stage for building the dashboard
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS dashboard-builder
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS dashboard-builder
 WORKDIR /app/dashboard
 
 # Copy package files first for better caching
@@ -66,7 +66,7 @@ RUN --mount=type=cache,target=/app/dashboard/.next/cache \
 # Use debian:trixie-slim as minimal runtime base
 # Trixie = Debian 13
 # Match the builder's Debian release for GLIBC and OpenSSL compatibility.
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS runtime-base
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS runtime-base
 
 # Install minimal runtime dependencies
 # ca-certificates: Required for HTTPS connections

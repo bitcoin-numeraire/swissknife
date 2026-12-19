@@ -97,7 +97,7 @@ const outlinedVariants = [
       boxShadow: 'none',
       borderStyle: 'solid',
       backgroundColor: 'transparent',
-      borderColor: varAlpha('currentColor', theme.vars.opacity.outlined.border),
+      borderColor: varAlpha('currentColor', theme.vars.opacity.outlinedBorder),
       '&:hover': {
         borderColor: 'currentColor',
         boxShadow: '0 0 0 0.75px currentColor',

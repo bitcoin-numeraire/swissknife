@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.100.0
+        uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rustfmt
 
@@ -60,7 +60,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.100.0
+        uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: clippy
 
@@ -81,7 +81,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.100.0
+        uses: dtolnay/rust-toolchain@1.100.1
 
       - name: Cache Rust dependencies
         uses: swatinem/rust-cache@v2.9.3
@@ -100,7 +100,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.100.0
+        uses: dtolnay/rust-toolchain@1.100.1
 
       - name: Cache Rust dependencies
         uses: swatinem/rust-cache@v2.9.3
@@ -147,9 +147,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.24.0"
 
       - name: Enable Corepack
         run: corepack enable
@@ -196,7 +196,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.100.0
+        uses: dtolnay/rust-toolchain@1.100.1
 
       - name: Cache Rust dependencies
         uses: swatinem/rust-cache@v2.9.3
@@ -205,9 +205,9 @@ jobs:
         run: cargo build --locked --features itest --bin swissknife
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.24.0"
 
       - name: Install dashboard dependencies and Chromium
         working-directory: ./dashboard
@@ -262,7 +262,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Install cargo-audit
-        uses: taiki-e/install-action@v2.90.6
+        uses: taiki-e/install-action@v2.91.5
         with:
           tool: cargo-audit@0.23.0
 

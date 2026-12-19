@@ -195,7 +195,7 @@ export function filledStyles(theme: Theme, colorKey: ColorKey, options?: StyleOp
     const hover: CSSObject = getHoverStyles(options?.hover, {
       backgroundColor: varAlpha(
         `${theme.vars.palette.common[`${colorKey}Channel`]}`,
-        theme.vars.opacity.filled.commonHoverBg
+        theme.vars.opacity.filledCommonHoverBg
       ),
     });
 
@@ -233,13 +233,13 @@ export function softStyles(theme: Theme, colorKey: ColorKey, options?: StyleOpti
   if (colorKey === 'inherit') {
     const base: CSSObject = {
       boxShadow: 'none',
-      backgroundColor: varAlpha(theme.vars.palette.grey['500Channel'], theme.vars.opacity.soft.bg),
+      backgroundColor: varAlpha(theme.vars.palette.grey['500Channel'], theme.vars.opacity.softBg),
     };
 
     const hover: CSSObject = getHoverStyles(options?.hover, {
       backgroundColor: varAlpha(
         theme.vars.palette.grey['500Channel'],
-        theme.vars.opacity.soft.hoverBg
+        theme.vars.opacity.softHoverBg
       ),
     });
 
@@ -250,11 +250,11 @@ export function softStyles(theme: Theme, colorKey: ColorKey, options?: StyleOpti
     const base: CSSObject = {
       boxShadow: 'none',
       color: theme.vars.palette.common[colorKey],
-      backgroundColor: varAlpha('currentColor', theme.vars.opacity.soft.commonBg),
+      backgroundColor: varAlpha('currentColor', theme.vars.opacity.softCommonBg),
     };
 
     const hover: CSSObject = getHoverStyles(options?.hover, {
-      backgroundColor: varAlpha('currentColor', theme.vars.opacity.soft.commonHoverBg),
+      backgroundColor: varAlpha('currentColor', theme.vars.opacity.softCommonHoverBg),
     });
 
     return { ...base, ...hover };
@@ -266,7 +266,7 @@ export function softStyles(theme: Theme, colorKey: ColorKey, options?: StyleOpti
       color: theme.vars.palette[colorKey].dark,
       backgroundColor: varAlpha(
         theme.vars.palette[colorKey].mainChannel,
-        theme.vars.opacity.soft.bg
+        theme.vars.opacity.softBg
       ),
       ...theme.applyStyles('dark', {
         color: theme.vars.palette[colorKey].light,
@@ -275,7 +275,7 @@ export function softStyles(theme: Theme, colorKey: ColorKey, options?: StyleOpti
     hover: getHoverStyles(options?.hover, {
       backgroundColor: varAlpha(
         theme.vars.palette[colorKey].mainChannel,
-        theme.vars.opacity.soft.hoverBg
+        theme.vars.opacity.softHoverBg
       ),
     }),
   };
