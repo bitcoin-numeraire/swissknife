@@ -37,23 +37,6 @@ release notes when a tag is published.
 - Hide dashboard actions without the required permissions and skip unauthorized
   requests when opening admin pages directly.
 
-### Security
-
-- Update `serde_json` to 1.0.157 and `url` to 2.5.9 to address four RustSec
-  advisories affecting JSON and URL parsing.
-
-### Upgrade notes
-
-- Deploy SwissKnife 0.4.0 before upgrading to LND 0.22. For Core Lightning
-  gRPC withdrawals, use CLN v26.12.1.
-- To manage webhooks across accounts, grant existing administrators
-  `read:webhook` and `write:webhook` as needed. For OAuth2 deployments, grant
-  these scopes in the identity provider. Wallet owners can manage their own
-  subscriptions without these permissions.
-- Local Docker Compose now uses PostgreSQL 19. If you have a PostgreSQL 18
-  volume, [migrate the data](https://github.com/bitcoin-numeraire/swissknife/blob/v0.4.0/docs/CONTRIBUTING.md#contributing)
-  before switching images.
-
 ## [0.3.5] - 2026-11-21
 
 ### Fixed
