@@ -32,7 +32,7 @@ const containedVariants = [
     style: ({ theme }) => ({
       borderColor: varAlpha(
         theme.vars.palette[colorKey].darkChannel,
-        theme.vars.opacity.outlined.border
+        theme.vars.opacity.outlinedBorder
       ),
     }),
   })) satisfies ButtonGroupVariants),
@@ -42,7 +42,7 @@ const textVariants = [
   {
     props: (props) => props.variant === 'text',
     style: ({ theme }) => ({
-      borderColor: varAlpha('currentColor', theme.vars.opacity.outlined.border),
+      borderColor: varAlpha('currentColor', theme.vars.opacity.outlinedBorder),
     }),
   },
   {
@@ -58,7 +58,7 @@ const softVariants = [
     props: (props) => props.variant === 'soft',
     style: ({ theme }) => ({
       borderStyle: 'solid',
-      borderColor: varAlpha('currentColor', theme.vars.opacity.soft.border),
+      borderColor: varAlpha('currentColor', theme.vars.opacity.softBorder),
     }),
   },
   {

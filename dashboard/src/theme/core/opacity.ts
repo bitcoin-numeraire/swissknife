@@ -3,19 +3,13 @@ import type { Opacity } from '@mui/material/styles';
 // ----------------------------------------------------------------------
 
 export type OpacityExtend = {
-  filled: {
-    commonHoverBg: number;
-  };
-  outlined: {
-    border: number;
-  };
-  soft: {
-    bg: number;
-    hoverBg: number;
-    commonBg: number;
-    commonHoverBg: number;
-    border: number;
-  };
+  filledCommonHoverBg: number;
+  outlinedBorder: number;
+  softBg: number;
+  softHoverBg: number;
+  softCommonBg: number;
+  softCommonHoverBg: number;
+  softBorder: number;
 };
 
 export const opacity: Partial<Opacity> & OpacityExtend = {
@@ -25,17 +19,11 @@ export const opacity: Partial<Opacity> & OpacityExtend = {
   inputPlaceholder: 1,
   inputUnderline: 0.32,
   // shape
-  filled: {
-    commonHoverBg: 0.72,
-  },
-  outlined: {
-    border: 0.48,
-  },
-  soft: {
-    bg: 0.16,
-    hoverBg: 0.32,
-    commonBg: 0.08,
-    commonHoverBg: 0.16,
-    border: 0.24,
-  },
+  filledCommonHoverBg: 0.72,
+  outlinedBorder: 0.48,
+  softBg: 0.16,
+  softHoverBg: 0.32,
+  softCommonBg: 0.08,
+  softCommonHoverBg: 0.16,
+  softBorder: 0.24,
 };

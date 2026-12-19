@@ -100,7 +100,7 @@ export const LabelRoot = styled('span', {
       props: { variant: 'inverted', color: colorKey },
       style: {
         color: theme.vars.palette.common[colorKey],
-        backgroundColor: varAlpha('currentColor', theme.vars.opacity.soft.commonHoverBg),
+        backgroundColor: varAlpha('currentColor', theme.vars.opacity.softCommonHoverBg),
       },
     })),
     ...colorKeys.palette.map((colorKey) => ({
