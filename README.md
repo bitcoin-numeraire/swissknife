@@ -25,6 +25,8 @@ If you like what we do, consider starring, sharing and contributing!
 - Internal ledger for instant payments on the same SwissKnife instance.
 - Provider-derived payment fee estimates and hard Lightning fee limits.
 - Durable account settlement events over SSE, with live dashboard updates.
+- [Signed wallet webhooks](docs/adr/0004-client-event-outbox.md#reuse-the-log-for-signed-webhooks) with delivery history and automatic retries.
+- Developers dashboard for managing API keys, testing webhooks and rotating signing secrets.
 - REST API.
 - Frequent contacts.
 - OIDC/OAuth2 authentication with automatic JWKS discovery and key refresh (tested with Auth0).
@@ -58,8 +60,8 @@ Dashboard public settings are set at build time; see [dashboard configuration](d
 The all-in-one image bundles the backend API and dashboard in a single container:
 
 ```bash
-docker pull bitcoinnumeraire/swissknife:0.3.5
-docker run -p 3000:3000 bitcoinnumeraire/swissknife:0.3.5
+docker pull bitcoinnumeraire/swissknife:0.4.0
+docker run -p 3000:3000 bitcoinnumeraire/swissknife:0.4.0
 ```
 
 This image includes:
@@ -73,14 +75,14 @@ For Kubernetes or microservices deployments, use the separated images:
 
 #### Backend Only
 ```bash
-docker pull bitcoinnumeraire/swissknife-server:0.3.5
-docker run -p 3000:3000 bitcoinnumeraire/swissknife-server:0.3.5
+docker pull bitcoinnumeraire/swissknife-server:0.4.0
+docker run -p 3000:3000 bitcoinnumeraire/swissknife-server:0.4.0
 ```
 
 #### Frontend Only (Standalone Next.js Server)
 ```bash
-docker pull bitcoinnumeraire/swissknife-dashboard:0.3.5
-docker run -p 8080:8080 bitcoinnumeraire/swissknife-dashboard:0.3.5
+docker pull bitcoinnumeraire/swissknife-dashboard:0.4.0
+docker run -p 8080:8080 bitcoinnumeraire/swissknife-dashboard:0.4.0
 ```
 
 When using separated deployment:
@@ -109,7 +111,6 @@ Developer documentation:
 
 #### Features
 
-- [ ] Webhooks
 - [ ] BOLT12 (offers)
 - [ ] Notifications (Email, SMS by Twilio)
 - [ ] Desktop applications

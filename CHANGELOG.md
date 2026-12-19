@@ -8,29 +8,51 @@ release notes when a tag is published.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 ### Added
 
-- Developers dashboard with personal and administrative API-key and webhook
-  management, one-time signing secrets, delivery diagnostics, signed test events,
-  and bounded manual redelivery
-  ([#359](https://github.com/bitcoin-numeraire/swissknife/issues/359)).
-- Signed wallet webhooks with personal and administrative subscription management,
-  durable delivery history, bounded retries, and signing-secret rotation
+- Subscribe to wallet events with signed webhooks delivered to public HTTPS
+  endpoints. SwissKnife stores delivery history and retries temporary failures.
+  Receivers should deduplicate requests by `X-SwissKnife-Delivery`
   ([#130](https://github.com/bitcoin-numeraire/swissknife/issues/130)).
+- Manage personal and instance-wide API keys and webhooks in the Developers
+  dashboard. Inspect delivery attempts, send signed tests, retry individual
+  deliveries and rotate signing secrets
+  ([#359](https://github.com/bitcoin-numeraire/swissknife/issues/359)).
 
 ### Fixed
 
-- Send on-chain withdrawal amounts in satoshis to Core Lightning 26.12 over
-  gRPC and verify the destination and exact amount before signing.
-- Keep LND invoices pending until settlement is final and exclude pending or
-  failed payment parts from the amount credited to the wallet.
-- Keep administrative transaction cleanup within the active filters, confirm
-  affected records and warn before deleting settled history. Show ownership,
-  amount and status together on narrow screens.
-- Hide administrative dashboard actions without matching read and write access
-  and skip unauthorized requests when opening admin pages directly.
-- Replay queued Core Lightning invoice updates so settlements reach wallets and
-  integrations after a listener interruption.
+- Keep LND invoices pending until settlement is final. For ordinary invoices,
+  credit only settled payment parts, even if the invoice total includes a
+  pending duplicate.
+- Verify the destination and exact amount before signing a Core Lightning
+  gRPC withdrawal. Send amounts in satoshis as required by CLN v26.12.1.
+- Replay queued Core Lightning gRPC invoice updates after a listener interruption.
+- Reject LNURL-pay amounts outside the advertised range before creating an invoice
+  ([#420](https://github.com/bitcoin-numeraire/swissknife/pull/420)).
+- Limit administrative transaction deletion to the reviewed rows, warn before
+  deleting settled history and show ownership, amount and status together on
+  narrow screens.
+- Hide dashboard actions without the required permissions and skip unauthorized
+  requests when opening admin pages directly.
+
+### Security
+
+- Update `serde_json` to 1.0.157 and `url` to 2.5.9 to address four RustSec
+  advisories affecting JSON and URL parsing.
+
+### Upgrade notes
+
+- Deploy SwissKnife 0.4.0 before upgrading to LND 0.22. For Core Lightning
+  gRPC withdrawals, use CLN v26.12.1.
+- To manage webhooks across accounts, grant existing administrators
+  `read:webhook` and `write:webhook` as needed. For OAuth2 deployments, grant
+  these scopes in the identity provider. Wallet owners can manage their own
+  subscriptions without these permissions.
+- Local Docker Compose now uses PostgreSQL 19. If you have a PostgreSQL 18
+  volume, [migrate the data](https://github.com/bitcoin-numeraire/swissknife/blob/v0.4.0/docs/CONTRIBUTING.md#contributing)
+  before switching images.
 
 ## [0.3.5] - 2026-11-21
 
@@ -226,7 +248,8 @@ release notes when a tag is published.
 
 - Removed blink on the login page ([#175]).
 
-[Unreleased]: https://github.com/bitcoin-numeraire/swissknife/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/bitcoin-numeraire/swissknife/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/bitcoin-numeraire/swissknife/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/bitcoin-numeraire/swissknife/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/bitcoin-numeraire/swissknife/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/bitcoin-numeraire/swissknife/compare/v0.3.2...v0.3.3
