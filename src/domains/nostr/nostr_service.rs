@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use nostr_sdk::prelude::PublicKey;
+use nostr::key::PublicKey;
 use tracing::{debug, trace};
 
 use crate::application::{
