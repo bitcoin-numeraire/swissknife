@@ -1,11 +1,23 @@
 import type { ITransaction } from 'src/types/transaction';
-import type { Invoice, Payment } from 'src/lib/swissknife';
+import type { Asset, Wallet, Invoice, Payment } from 'src/lib/swissknife';
 
 import { sumBy } from 'es-toolkit';
 
 import { TransactionType } from 'src/types/transaction';
 
+import { displayLnAddress } from './lnurl';
+
 export const LEDGERS = ['Lightning', 'Internal', 'Onchain'];
+
+export function transactionWalletName(wallet?: Wallet) {
+  if (wallet?.label) return wallet.label;
+  if (wallet?.ln_address?.username) return displayLnAddress(wallet.ln_address.username);
+  return '';
+}
+
+export function transactionNetwork(asset: Asset) {
+  return `${asset.display_ticker} · ${asset.network === 'Bitcoin' ? 'Mainnet' : asset.network}`;
+}
 
 export function getLedgerLabel(ledger: string | null | undefined, t: (key: string) => string) {
   if (ledger === 'Lightning') return t('transaction_details.lightning');

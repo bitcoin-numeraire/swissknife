@@ -292,6 +292,20 @@ mod delete {
             }
         }
 
+        // A payment that has settled since review must survive a failed-payment cleanup.
+        let stale = app
+            .api()
+            .delete(
+                &format!(
+                    "/v1/payments?ids={}&wallet_id={}&status=Failed",
+                    payments[0].id, payer.id
+                ),
+                Auth::Bearer(token),
+            )
+            .await;
+        assert_status(&stale, StatusCode::OK);
+        assert_eq!(stale.parse::<u64>(), 0);
+
         let deleted = app
             .api()
             .delete(

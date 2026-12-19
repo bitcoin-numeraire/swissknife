@@ -83,7 +83,8 @@ export const paths = {
     wallets: '/admin/wallets',
     wallet: (id: string) => `/admin/wallets?id=${id}`,
     transactions: '/admin/transactions',
-    transactionList: (kind?: ActivityTransactionKind) => adminTransactionsHref(kind),
+    transactionList: (kind?: ActivityTransactionKind, walletId?: string) =>
+      adminTransactionsHref(kind, undefined, walletId),
     walletTransactions: (walletId: string) => adminTransactionsHref(undefined, undefined, walletId),
     transactionPayment: (id: string) => adminTransactionsHref('payment', id),
     transactionInvoice: (id: string) => adminTransactionsHref('invoice', id),

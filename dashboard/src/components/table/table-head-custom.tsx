@@ -39,6 +39,7 @@ export type TableHeadCustomProps = {
   order?: 'asc' | 'desc';
   headCells: TableHeadCellProps[];
   onSort?: (id: string) => void;
+  selectAllLabel?: string;
   onSelectAllRows?: (checked: boolean) => void;
 };
 
@@ -50,6 +51,7 @@ export function TableHeadCustom({
   headCells,
   rowCount = 0,
   numSelected = 0,
+  selectAllLabel,
   onSelectAllRows,
 }: TableHeadCustomProps) {
   return (
@@ -66,7 +68,7 @@ export function TableHeadCustom({
               slotProps={{
                 input: {
                   id: `all-row-checkbox`,
-                  'aria-label': `All row Checkbox`,
+                  'aria-label': selectAllLabel ?? 'All row Checkbox',
                 },
               }}
             />
@@ -83,7 +85,7 @@ export function TableHeadCustom({
               ...(Array.isArray(headCell.sx) ? headCell.sx : [headCell.sx]),
             ]}
           >
-            {onSort ? (
+            {onSort && headCell.id ? (
               <TableSortLabel
                 hideSortIcon
                 active={orderBy === headCell.id}

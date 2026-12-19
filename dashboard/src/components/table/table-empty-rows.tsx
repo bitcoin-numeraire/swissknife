@@ -8,11 +8,18 @@ import TableCell from '@mui/material/TableCell';
 // ----------------------------------------------------------------------
 
 export type TableEmptyRowsProps = TableRowProps & {
+  colSpan?: number;
   height?: number;
   emptyRows: number;
 };
 
-export function TableEmptyRows({ emptyRows, height, sx, ...other }: TableEmptyRowsProps) {
+export function TableEmptyRows({
+  colSpan = 9,
+  emptyRows,
+  height,
+  sx,
+  ...other
+}: TableEmptyRowsProps) {
   if (!emptyRows) {
     return null;
   }
@@ -27,7 +34,7 @@ export function TableEmptyRows({ emptyRows, height, sx, ...other }: TableEmptyRo
       ]}
       {...other}
     >
-      <TableCell colSpan={9} />
+      <TableCell colSpan={colSpan} />
     </TableRow>
   );
 }

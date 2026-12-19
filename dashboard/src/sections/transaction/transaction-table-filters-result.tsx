@@ -7,7 +7,7 @@ import { useCallback } from 'react';
 import Chip from '@mui/material/Chip';
 
 import { getLedgerLabel } from 'src/utils/transactions';
-import { fDateRangeShortLabel } from 'src/utils/format-time';
+import { fDate, fDateRangeShortLabel } from 'src/utils/format-time';
 
 import { useTranslate } from 'src/locales';
 
@@ -51,7 +51,14 @@ export function TransactionTableFiltersResult({ filters, totalResults, onResetPa
   }, [filters, onResetPage]);
 
   return (
-    <FiltersResult totalResults={totalResults} onReset={() => filters.resetState()} sx={sx}>
+    <FiltersResult
+      totalResults={totalResults}
+      onReset={() => {
+        onResetPage();
+        filters.resetState();
+      }}
+      sx={sx}
+    >
       <FiltersBlock label={t('transaction_filters.ledger')} isShow={!!filters.state.ledger.length}>
         {filters.state.ledger.map((item) => (
           <Chip
@@ -66,7 +73,15 @@ export function TransactionTableFiltersResult({ filters, totalResults, onResetPa
       <FiltersBlock label={t('transaction_filters.status')} isShow={filters.state.status !== 'all'}>
         <Chip
           {...chipProps}
-          label={filters.state.status}
+          label={
+            filters.state.status === 'received'
+              ? t('activity_view.received')
+              : filters.state.status === 'paid'
+                ? t('transaction_list.tabs.paid')
+                : t(`transaction_details.${filters.state.status.toLowerCase()}`, {
+                    defaultValue: filters.state.status,
+                  })
+          }
           onDelete={handleRemoveStatus}
           sx={{ textTransform: 'capitalize' }}
         />
@@ -74,11 +89,18 @@ export function TransactionTableFiltersResult({ filters, totalResults, onResetPa
 
       <FiltersBlock
         label={t('transaction_filters.date')}
-        isShow={Boolean(filters.state.startDate && filters.state.endDate)}
+        isShow={Boolean(filters.state.startDate || filters.state.endDate)}
       >
         <Chip
           {...chipProps}
-          label={fDateRangeShortLabel(filters.state.startDate, filters.state.endDate)}
+          label={
+            filters.state.startDate && filters.state.endDate
+              ? fDateRangeShortLabel(filters.state.startDate, filters.state.endDate)
+              : [
+                  t(filters.state.startDate ? 'start_date' : 'end_date'),
+                  fDate(filters.state.startDate ?? filters.state.endDate),
+                ].join(' ')
+          }
           onDelete={handleRemoveDate}
         />
       </FiltersBlock>

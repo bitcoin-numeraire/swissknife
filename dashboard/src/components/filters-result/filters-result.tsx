@@ -6,6 +6,8 @@ import type { Theme, SxProps } from '@mui/material/styles';
 import Button from '@mui/material/Button';
 import { styled } from '@mui/material/styles';
 
+import { useTranslate } from 'src/locales';
+
 import { Iconify } from '../iconify';
 
 // ----------------------------------------------------------------------
@@ -25,22 +27,24 @@ export function FiltersResult({
   totalResults,
   ...other
 }: FiltersResultProps) {
+  const { t } = useTranslate();
+
   return (
     <ResultRoot sx={sx} {...other}>
       <ResultLabel>
         <strong>{totalResults}</strong>
-        <span> results found</span>
+        <span> {t('filters_result.results', { count: totalResults })}</span>
       </ResultLabel>
 
       <ResultContent>
         {children}
 
         <Button
-          color="error"
+          color="inherit"
           onClick={onReset}
-          startIcon={<Iconify icon="solar:trash-bin-trash-bold" />}
+          startIcon={<Iconify icon="mingcute:close-line" />}
         >
-          Clear
+          {t('filters_result.clear')}
         </Button>
       </ResultContent>
     </ResultRoot>

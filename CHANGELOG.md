@@ -24,6 +24,9 @@ release notes when a tag is published.
   gRPC and verify the destination and exact amount before signing.
 - Keep LND invoices pending until settlement is final and exclude pending or
   failed payment parts from the amount credited to the wallet.
+- Keep administrative transaction cleanup within the active filters, confirm
+  affected records and warn before deleting settled history. Show ownership,
+  amount and status together on narrow screens.
 - Hide administrative dashboard actions without matching read and write access
   and skip unauthorized requests when opening admin pages directly.
 - Replay queued Core Lightning invoice updates so settlements reach wallets and

@@ -3,10 +3,11 @@ import type { IDatePickerControl } from 'src/types/common';
 import type { ITransactionTableFilters } from 'src/types/transaction';
 
 import { useCallback } from 'react';
-import { usePopover, type UseSetStateReturn } from 'minimal-shared/hooks';
+import { useBoolean, usePopover, type UseSetStateReturn } from 'minimal-shared/hooks';
 
 import Stack from '@mui/material/Stack';
 import { MenuList } from '@mui/material';
+import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Checkbox from '@mui/material/Checkbox';
@@ -30,6 +31,8 @@ import { CustomPopover } from 'src/components/custom-popover';
 // ----------------------------------------------------------------------
 
 type Props = {
+  admin?: boolean;
+  compact?: boolean;
   dateError: boolean;
   onResetPage: () => void;
   filters: UseSetStateReturn<ITransactionTableFilters>;
@@ -37,6 +40,8 @@ type Props = {
 };
 
 export function TransactionTableToolbar({
+  admin = false,
+  compact = false,
   filters,
   onResetPage,
   dateError,
@@ -44,6 +49,7 @@ export function TransactionTableToolbar({
 }: Props) {
   const { t } = useTranslate();
   const popover = usePopover();
+  const showFilters = useBoolean();
   const methodFilterLabel = t('transaction_details.ledger');
 
   const handleFilterName = useCallback(
@@ -85,83 +91,100 @@ export function TransactionTableToolbar({
     <>
       <Stack
         spacing={2}
+        useFlexGap
         direction={{
           xs: 'column',
           md: 'row',
         }}
         sx={{
           p: 2.5,
-          pr: { xs: 2.5, md: 1 },
+          pr: admin ? 2.5 : { xs: 2.5, md: 1 },
           alignItems: { xs: 'flex-end', md: 'center' },
         }}
       >
-        <FormControl
-          sx={{
-            flexShrink: 0,
-            width: { xs: 1, md: 180 },
-          }}
+        {(!compact || showFilters.value) && (
+          <>
+            <FormControl
+              sx={{
+                flexShrink: 0,
+                width: { xs: 1, md: 180 },
+              }}
+            >
+              <InputLabel>{methodFilterLabel}</InputLabel>
+
+              <Select
+                multiple
+                value={filters.state.ledger}
+                onChange={handleFilterLedger}
+                input={<OutlinedInput label={methodFilterLabel} />}
+                renderValue={(selected) =>
+                  selected.map((value) => getLedgerLabel(value, t)).join(', ')
+                }
+                inputProps={{ id: 'transaction-filter-ledger-select-label' }}
+                sx={{ textTransform: 'capitalize' }}
+              >
+                {invoiceLedgerOptions.map((option) => (
+                  <MenuItem key={option} value={option} sx={{ textTransform: 'capitalize' }}>
+                    <Checkbox
+                      disableRipple
+                      size="small"
+                      checked={filters.state.ledger.includes(option)}
+                    />
+                    {getLedgerLabel(option, t)}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <DatePicker
+              label={t('start_date')}
+              value={filters.state.startDate}
+              onChange={handleFilterStartDate}
+              slotProps={{ textField: { fullWidth: true } }}
+              sx={{
+                maxWidth: { md: 180 },
+              }}
+            />
+
+            <DatePicker
+              label={t('end_date')}
+              value={filters.state.endDate}
+              onChange={handleFilterEndDate}
+              slotProps={{
+                textField: {
+                  fullWidth: true,
+                  error: dateError,
+                  helperText: dateError && t('end_date_error'),
+                },
+              }}
+              sx={{
+                maxWidth: { md: 180 },
+                [`& .${formHelperTextClasses.root}`]: {
+                  position: { md: 'absolute' },
+                  bottom: { md: -40 },
+                },
+              }}
+            />
+          </>
+        )}
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ width: 1, flexGrow: 1, order: compact ? -1 : undefined, alignItems: 'center' }}
         >
-          <InputLabel>{methodFilterLabel}</InputLabel>
-
-          <Select
-            multiple
-            value={filters.state.ledger}
-            onChange={handleFilterLedger}
-            input={<OutlinedInput label={methodFilterLabel} />}
-            renderValue={(selected) => selected.map((value) => getLedgerLabel(value, t)).join(', ')}
-            inputProps={{ id: 'transaction-filter-ledger-select-label' }}
-            sx={{ textTransform: 'capitalize' }}
-          >
-            {invoiceLedgerOptions.map((option) => (
-              <MenuItem key={option} value={option} sx={{ textTransform: 'capitalize' }}>
-                <Checkbox
-                  disableRipple
-                  size="small"
-                  checked={filters.state.ledger.includes(option)}
-                />
-                {getLedgerLabel(option, t)}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-
-        <DatePicker
-          label={t('start_date')}
-          value={filters.state.startDate}
-          onChange={handleFilterStartDate}
-          slotProps={{ textField: { fullWidth: true } }}
-          sx={{
-            maxWidth: { md: 180 },
-          }}
-        />
-
-        <DatePicker
-          label={t('end_date')}
-          value={filters.state.endDate}
-          onChange={handleFilterEndDate}
-          slotProps={{
-            textField: {
-              fullWidth: true,
-              error: dateError,
-              helperText: dateError && t('end_date_error'),
-            },
-          }}
-          sx={{
-            maxWidth: { md: 180 },
-            [`& .${formHelperTextClasses.root}`]: {
-              position: { md: 'absolute' },
-              bottom: { md: -40 },
-            },
-          }}
-        />
-
-        <Stack direction="row" spacing={2} sx={{ width: 1, flexGrow: 1, alignItems: 'center' }}>
           <TextField
             fullWidth
             value={filters.state.name}
             onChange={handleFilterName}
-            placeholder={t('transaction_table_toolbar.search_placeholder')}
+            placeholder={
+              compact
+                ? t('activity_view.search_short')
+                : admin
+                  ? t('activity_view.search')
+                  : t('transaction_table_toolbar.search_placeholder')
+            }
             slotProps={{
+              htmlInput: admin ? { 'aria-label': t('activity_view.search') } : undefined,
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
@@ -172,9 +195,28 @@ export function TransactionTableToolbar({
             }}
           />
 
-          <IconButton onClick={popover.onOpen}>
-            <Iconify icon="eva:more-vertical-fill" />
-          </IconButton>
+          {compact && (
+            <Button
+              color="inherit"
+              variant={showFilters.value ? 'soft' : 'outlined'}
+              onClick={showFilters.onToggle}
+              aria-expanded={showFilters.value}
+              endIcon={
+                <Iconify
+                  icon={
+                    showFilters.value ? 'eva:arrow-ios-upward-fill' : 'eva:arrow-ios-downward-fill'
+                  }
+                />
+              }
+            >
+              {t('activity_view.filters')}
+            </Button>
+          )}
+          {!admin && (
+            <IconButton onClick={popover.onOpen}>
+              <Iconify icon="eva:more-vertical-fill" />
+            </IconButton>
+          )}
         </Stack>
       </Stack>
 
