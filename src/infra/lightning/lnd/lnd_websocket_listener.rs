@@ -193,7 +193,7 @@ impl LndWebsocketListener {
             match serde_json::from_value::<InvoiceResponse>(event.clone()) {
                 Ok(invoice) => {
                     if invoice.state.as_str() == "SETTLED" {
-                        if let Err(err) = self.services.event.invoice_paid(invoice.into()).await {
+                        if let Err(err) = self.services.event.invoice_paid(invoice.try_into()?).await {
                             return Err(LightningError::EventProcessing(err.to_string()));
                         }
                     }

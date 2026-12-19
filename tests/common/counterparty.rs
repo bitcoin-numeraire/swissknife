@@ -241,7 +241,7 @@ impl Counterparty {
                 self.run(&["lncli", "--network=regtest", "payinvoice", "--force", bolt11]);
             }
             Kind::Cln => {
-                self.run(&["lightning-cli", "--network=regtest", "pay", bolt11]);
+                self.run(&["lightning-cli", "--network=regtest", "xpay", bolt11]);
             }
         }
     }

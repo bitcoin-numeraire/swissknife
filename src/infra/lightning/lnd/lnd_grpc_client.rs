@@ -216,11 +216,9 @@ impl LndGrpcClient {
             InvoiceState::Settled => {
                 invoice.status = InvoiceStatus::Settled;
                 invoice.payment_time = Some(Utc.timestamp_opt(response.settle_date, 0).unwrap());
-                if response.amt_paid_msat > 0 {
-                    invoice.amount_received_msat = Some(response.amt_paid_msat as u64);
-                }
+                invoice.amount_received_msat = Some(response.settled_amount_msat()?);
             }
-            InvoiceState::Open | InvoiceState::Accepted => {
+            InvoiceState::Open | InvoiceState::Accepted | InvoiceState::PendingSettle => {
                 invoice.status = InvoiceStatus::Pending;
             }
             InvoiceState::Canceled => {
@@ -641,6 +639,7 @@ impl BitcoinWallet for LndGrpcClient {
                 account: String::new(),
                 index_offset: 0,
                 max_transactions: 0,
+                reverse: false,
             })
             .await
             .map_err(|e| BitcoinError::Synchronize(e.message().to_string()))?

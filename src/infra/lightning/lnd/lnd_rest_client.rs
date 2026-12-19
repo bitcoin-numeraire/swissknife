@@ -337,7 +337,7 @@ impl LnClient for LndRestClient {
             .await;
 
         match result {
-            Ok(response) => Ok(Some(response.into())),
+            Ok(response) => Ok(Some(response.try_into()?)),
             Err(err) => {
                 let err_msg = err.to_string();
                 if err_msg.contains("there are no existing invoices") || err_msg.contains("unable to locate invoice") {
