@@ -175,7 +175,13 @@ test('ordinary owner manages the complete lifecycle, diagnostics and old API-key
   await expect(page.getByText('Account wallets', { exact: true })).toBeVisible();
   await keyRow.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Revoke', exact: true }).click();
+  const revocation = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      response.url().startsWith(`${api}/v1/me/api-keys/`)
+  );
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke', exact: true }).click();
+  expect((await revocation).ok()).toBeTruthy();
   await expect(keyRow).toHaveCount(0);
   expect((await request.get(`${api}/v1/me`, { headers: { 'api-key': key } })).status()).toBe(401);
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -335,7 +341,7 @@ test('real HTTPS receiver verifies a test and a settled invoice from the dashboa
     `${process.env.SWISSKNIFE_ITEST_COMPOSE_PROJECT ?? 'swissknife-itest'}-cln-1`,
     'lightning-cli',
     '--network=regtest',
-    'pay',
+    'xpay',
     invoice.ln_invoice.bolt11,
   ]);
   await expect(page.getByRole('link', { name: 'Invoice paid', exact: true })).toBeVisible({
@@ -604,7 +610,13 @@ test('administrative API keys retain scope selection, expiration and bulk revoca
     expect(key.expires_at).toBeTruthy();
   }
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const revocation = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      new URL(response.url()).pathname === '/v1/api-keys'
+  );
   await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  expect((await revocation).ok()).toBeTruthy();
   await expect(page.getByRole('row').filter({ hasText: prefix })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('row').filter({ hasText: prefix })).toHaveCount(0);

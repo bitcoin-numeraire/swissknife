@@ -102,8 +102,8 @@ impl LndGrpcListener {
 
         let payment_time = Utc.timestamp_opt(invoice.settle_date, 0).unwrap();
         let event = LnInvoicePaidEvent {
+            amount_received_msat: invoice.settled_amount_msat()?,
             payment_hash: hex::encode(invoice.r_hash),
-            amount_received_msat: invoice.amt_paid_msat as u64,
             fee_msat: 0,
             payment_time,
         };

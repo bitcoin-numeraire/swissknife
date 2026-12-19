@@ -83,9 +83,11 @@ The matrix dimensions are selected via `SWISSKNIFE_ITEST_DATABASE`
 (`sqlite` \| `postgres`) and `SWISSKNIFE_ITEST_PROVIDER`
 (`lnd_grpc` \| `lnd_rest` \| `cln_grpc` \| `cln_rest`).
 
-The REST cells verify server certificates against the bootstrapped private CAs
-while allowing hostname differences. This exercises the custom-CA configuration
-used by self-hosted deployments instead of bypassing certificate verification.
+The REST cells verify both the server hostname and the certificate chain against
+the local test CAs. Bootstrap issues one-year leaf certificates for localhost and
+127.0.0.1. If an older stack has an RSA leaf for LND or expired test certificates,
+stop it with `make itest-down`, move `tests/itest/runtime` aside, then run
+`make itest-up` to regenerate credentials while retaining the Docker volumes.
 
 Every compose host port is overridable with a `SWISSKNIFE_ITEST_*_PORT`
 variable. When another regtest environment is already using the defaults, also

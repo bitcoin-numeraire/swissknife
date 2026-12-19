@@ -31,8 +31,8 @@ CLN_CERTS_DIR="${RUNTIME_DIR}/cln/regtest"
 CLN_RUNE="${RUNTIME_DIR}/cln/rune"
 mkdir -p "$(dirname "${LND_MACAROON}")" "${CLN_CERTS_DIR}"
 
-# LND serves TLS with an RSA cert carrying the SANs from lnd.conf; the binary
-# verifies LND against the CA we sign it with (config's lnd cert_path = ca.cert).
+# LND only offers ECDSA suites for TLS 1.2. Use a P-256 leaf so native TLS
+# WebSocket clients can connect as well as TLS 1.3 clients. Both trust ca.cert.
 ensure_lnd_tls_cert() {
   local ca_cert="${LND_DIR}/ca.cert" ca_key="${LND_DIR}/ca.key"
   local cert="${LND_DIR}/tls.cert" key="${LND_DIR}/tls.key"
@@ -49,16 +49,16 @@ ensure_lnd_tls_cert() {
     -addext "basicConstraints=critical,CA:TRUE" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
 
-  openssl req -newkey rsa:2048 -nodes -keyout "${key}" -out "${csr}" \
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "${key}" -out "${csr}" \
     -subj "/CN=localhost" >/dev/null 2>&1
   cat >"${ext}" <<'EOF'
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
 subjectAltName=DNS:localhost,DNS:lnd,IP:127.0.0.1
 EOF
   openssl x509 -req -in "${csr}" -CA "${ca_cert}" -CAkey "${ca_key}" -CAcreateserial \
-    -out "${cert}" -days 3650 -sha256 -extfile "${ext}" >/dev/null 2>&1
+    -out "${cert}" -days 365 -sha256 -extfile "${ext}" >/dev/null 2>&1
   rm -f "${csr}" "${ext}" "${LND_DIR}/ca.srl"
 }
 
@@ -86,10 +86,10 @@ ensure_cln_grpc_certs() {
     openssl ecparam -name prime256v1 -genkey -noout -out "${CLN_CERTS_DIR}/${role}-key.pem" 2>/dev/null
     openssl req -new -key "${CLN_CERTS_DIR}/${role}-key.pem" -out "${CLN_CERTS_DIR}/${role}.csr" \
       -subj "/CN=${cn}" 2>/dev/null
-    printf 'subjectAltName=DNS:cln,DNS:localhost,IP:127.0.0.1\nkeyUsage=critical,digitalSignature,keyEncipherment,keyAgreement\n' \
+    printf 'subjectAltName=DNS:cln,DNS:localhost,IP:127.0.0.1\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=%sAuth\n' "${role}" \
       >"${CLN_CERTS_DIR}/${role}.ext"
     openssl x509 -req -in "${CLN_CERTS_DIR}/${role}.csr" -CA "${CLN_CERTS_DIR}/ca.pem" \
-      -CAkey "${CLN_CERTS_DIR}/ca-key.pem" -CAcreateserial -days 3650 -sha256 \
+      -CAkey "${CLN_CERTS_DIR}/ca-key.pem" -CAcreateserial -days 365 -sha256 \
       -out "${CLN_CERTS_DIR}/${role}.pem" -extfile "${CLN_CERTS_DIR}/${role}.ext" 2>/dev/null
   done
   rm -f "${CLN_CERTS_DIR}"/*.csr "${CLN_CERTS_DIR}"/*.ext "${CLN_CERTS_DIR}/ca.srl"
@@ -376,7 +376,7 @@ wait_for_mock_oauth2
 
 # Leave both nodes caught up to the chain tip so the first tests don't race a node
 # still syncing after the channel-funding blocks — a cold CLN trails the tip and
-# its `pay` times out "waiting for blockheight". The 1s bitcoind poll (see
+# its `xpay` times out "waiting for blockheight". The 1s bitcoind poll (see
 # docker-compose) then keeps them current as tests mine.
 ensure_lnd_synced
 wait_for_cln_synced

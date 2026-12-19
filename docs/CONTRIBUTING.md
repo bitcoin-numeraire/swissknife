@@ -3,6 +3,12 @@
 SwissKnife is implemented in Rust with the toolchain pinned in
 `rust-toolchain.toml`. Install `protoc` for the generated Lightning clients.
 Docker Compose supplies local PostgreSQL and integration-test dependencies.
+
+Compose uses PostgreSQL 19. If your local volume contains PostgreSQL 18 data,
+back it up with the old image and migrate it with `pg_upgrade` or restore a
+logical dump into a fresh volume before switching. Keep the original volume
+until you have verified the migration.
+
 To run the backend locally against PostgreSQL:
 
 ```bash

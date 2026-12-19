@@ -20,6 +20,8 @@ release notes when a tag is published.
 
 ### Fixed
 
+- Keep LND invoices pending until settlement is final and exclude pending or
+  failed payment parts from the amount credited to the wallet.
 - Hide administrative dashboard actions without matching read and write access
   and skip unauthorized requests when opening admin pages directly.
 - Replay queued Core Lightning invoice updates so settlements reach wallets and
