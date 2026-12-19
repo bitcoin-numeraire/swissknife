@@ -20,8 +20,8 @@ release notes when a tag is published.
 
 ### Fixed
 
-- Verify the destination and exact withdrawal amount before signing a Core
-  Lightning gRPC transaction, including with the changed units in v26.12.
+- Send on-chain withdrawal amounts in satoshis to Core Lightning 26.12 over
+  gRPC and verify the destination and exact amount before signing.
 - Keep LND invoices pending until settlement is final and exclude pending or
   failed payment parts from the amount credited to the wallet.
 - Hide administrative dashboard actions without matching read and write access
