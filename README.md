@@ -42,7 +42,7 @@ SwissKnife allows direct Lightning integration with self-hosted node implementat
 - [`LND`](https://github.com/lightningnetwork/lnd)
   - Run your own node
   - Manage your own liquidity
-- [`Core Lightning`](https://corelightning.org/):
+- [`Core Lightning`](https://corelightning.org/) v26.12.1
   - Run your own node
   - Manage your own liquidity.
 

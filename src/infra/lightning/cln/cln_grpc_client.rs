@@ -72,17 +72,6 @@ pub struct ClnGrpcClient {
     maxfee: Option<u64>,
     retry_for: Option<u32>,
     network: BtcNetwork,
-    legacy_txprepare: bool,
-}
-
-// Before v26.12 cln-grpc serialized OutputDesc.amount as "<n>msat".
-// v26.12 forwards the raw number to txprepare, which reads it as sats,
-// even though the protobuf field is still named msat.
-fn uses_legacy_txprepare(version: &str) -> bool {
-    let mut parts = version.trim_start_matches('v').split('.');
-    let year = parts.next().and_then(|s| s.parse::<u32>().ok());
-    let month = parts.next().and_then(|s| s.get(..2)?.parse::<u32>().ok());
-    year.zip(month).is_some_and(|release| release < (26, 12))
 }
 
 fn matches_withdrawal(outputs: &[bitcoin::TxOut], destination: &bitcoin::Script, amount_sat: u64) -> bool {
@@ -117,7 +106,6 @@ impl ClnGrpcClient {
             maxfee: config.maxfee,
             retry_for: Some(config.payment_timeout.as_secs() as u32),
             network: parse_network(&node.network),
-            legacy_txprepare: uses_legacy_txprepare(&node.version),
         })
     }
 
@@ -425,13 +413,6 @@ impl BitcoinWallet for ClnGrpcClient {
             .and_then(|address| address.require_network(self.bitcoin_network()))
             .map_err(|e| BitcoinError::Address(e.to_string()))?
             .script_pubkey();
-        let output_amount = if self.legacy_txprepare {
-            amount_sat
-                .checked_mul(1000)
-                .ok_or_else(|| BitcoinError::PrepareTransaction("Amount overflow".into()))?
-        } else {
-            amount_sat
-        };
         let response = client
             .tx_prepare(TxprepareRequest {
                 feerate,
@@ -439,14 +420,14 @@ impl BitcoinWallet for ClnGrpcClient {
                 utxos: vec![],
                 outputs: vec![OutputDesc {
                     address,
-                    amount: Some(Amount { msat: output_amount }),
+                    // CLN 26.12 forwards this field to txprepare as sats despite its name.
+                    amount: Some(Amount { msat: amount_sat }),
                 }],
             })
             .await
             .map_err(|e| BitcoinError::PrepareTransaction(e.message().to_string()))?
             .into_inner();
 
-        // Verify the actual output even if a patched node uses different units.
         let checked_fee = async {
             let psbt_v0 = client
                 .set_psbt_version(SetpsbtversionRequest {
@@ -722,15 +703,6 @@ impl BitcoinWallet for ClnGrpcClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn txprepare_units_changed_in_cln_26_12() {
-        assert!(uses_legacy_txprepare("v26.06.12"));
-        assert!(uses_legacy_txprepare("v25.12"));
-        assert!(!uses_legacy_txprepare("v26.12"));
-        assert!(!uses_legacy_txprepare("v26.12.1"));
-        assert!(!uses_legacy_txprepare("27.03rc1"));
-    }
 
     #[test]
     fn withdrawal_requires_one_exact_destination_output() {
