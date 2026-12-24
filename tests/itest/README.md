@@ -134,3 +134,24 @@ make coverage-lcov     # merged unit + integration coverage -> lcov.info
 
 SwissKnife stdout/stderr per cell is written under `target/itest/`. On CI
 failure, dependency logs are collected via `make itest-logs`.
+
+## Wavelength v0.3.0
+
+Run `tests/itest/scripts/test-wavelength-client.sh` to check TLS, macaroon
+authentication and an uninitialized wallet in Docker. The test image wraps
+the public Linux amd64 or arm64 release binaries. Both include the wallet
+and swap RPCs. When updating, verify both SHA-256 pins against the signed
+release manifest and refresh the matching protobufs in
+[`wavelength-client`](../../crates/wavelength-client/proto/README.md).
+
+Run `tests/itest/scripts/test-wavelength-public.sh` for a disposable, unfunded
+signet wallet. Set `WAVELENGTH_PUBLIC_NETWORK=testnet` for testnet3. The test
+creates a wallet, requests a boarding address, allocates an invoice, reads it
+back by caller ID, then checks identity, invoice and activity after restart.
+The manual CI input `wavelength_public_network` selects this test. Public
+services can be unavailable, so this check runs separately from PR checks.
+
+Never fund these disposable wallets or use the public test certificate and
+key outside tests. The daemon talks directly to the documented public services.
+No operator credentials or private images are needed. A passing smoke test
+does not establish funded settlement or recovery.

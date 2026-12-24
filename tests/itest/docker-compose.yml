@@ -9,6 +9,43 @@ name: swissknife-itest
 # scripts/bootstrap.sh.
 
 services:
+  # Only the public wallet daemon runs locally. Operator, swap and chain-data
+  # connections use waved's documented public defaults with verified TLS.
+  waved-public:
+    profiles: [wavelength_public]
+    image: swissknife-itest-waved:v0.3.0
+    command:
+      - --network=${WAVELENGTH_PUBLIC_NETWORK:-signet}
+      - --datadir=/data
+      - --rpc.listenaddr=0.0.0.0:10029
+      - --rpc.tlscertpath=/test/cert.pem
+      - --rpc.tlskeypath=/test/key.pem
+      - --wallet.type=lwwallet
+    volumes:
+      - ../../crates/wavelength-client/tests/fixtures:/test:ro
+    ports:
+      - "127.0.0.1:${WAVELENGTH_PUBLIC_PORT:-19939}:10029"
+
+  waved-contract:
+    profiles: [wavelength_contract]
+    image: swissknife-itest-waved:v0.3.0
+    command:
+      - --network=regtest
+      - --datadir=/data
+      - --rpc.listenaddr=0.0.0.0:10029
+      - --rpc.tlscertpath=/test/cert.pem
+      - --rpc.tlskeypath=/test/key.pem
+      - --wallet.type=lwwallet
+      - --wallet.esploraurl=http://127.0.0.1:3000
+      - --server.host=127.0.0.1:10011
+      - --server.insecure
+      - --swap.serveraddress=127.0.0.1:11010
+      - --swap.serverinsecure
+    volumes:
+      - ../../crates/wavelength-client/tests/fixtures:/test:ro
+    ports:
+      - "127.0.0.1:${SWISSKNIFE_ITEST_WAVED_PORT:-19929}:10029"
+
   postgres:
     image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
     # A parallel suite runs several SwissKnife instances, each with its own pool.

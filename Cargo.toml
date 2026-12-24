@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/migration", "crates/swissknife-types"]
+members = ["crates/migration", "crates/swissknife-types", "crates/wavelength-client"]
 resolver = "2"
 
 [workspace.package]
