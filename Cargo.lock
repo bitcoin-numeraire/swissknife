@@ -5658,6 +5658,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wavelength-client"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "prost",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+]
+
+[[package]]
 name = "web-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
