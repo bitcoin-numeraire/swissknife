@@ -119,6 +119,7 @@ Developer documentation:
 
 - [x] [`Core Lightning`](https://corelightning.org/)
 - [x] [`LND`](https://github.com/lightningnetwork/lnd)
+- [ ] [Wavelength](docs/adr/0006-wavelength.md) (experimental BOLT11 support on signet and testnet3)
 
 #### Smart contracts
 

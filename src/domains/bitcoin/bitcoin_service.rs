@@ -51,6 +51,7 @@ impl BitcoinUseCases for BitcoinService {
         wallet_id: Uuid,
         address_type: Option<BtcAddressType>,
     ) -> Result<BtcAddress, ApplicationError> {
+        self.wallet.ensure_deposits_supported()?;
         let address_type = address_type.unwrap_or(self.address_type);
 
         trace!(%wallet_id, %address_type, "Fetching current bitcoin deposit address");
@@ -208,6 +209,23 @@ mod tests {
     mod new_deposit_address {
         use super::*;
 
+        #[tokio::test]
+        async fn never_returns_a_previous_providers_address_when_deposits_are_disabled() {
+            use crate::application::errors::BitcoinError;
+
+            let mut store = MockAppStoreBuilder::new();
+            store.btc_address.expect_find_by_wallet_unused().never();
+            let mut wallet = MockBitcoinWallet::new();
+            wallet
+                .expect_ensure_deposits_supported()
+                .returning(|| Err(BitcoinError::Unsupported("disabled")));
+            let service = service(store, wallet, MockEventUseCases::new(), MockSystemUseCases::new());
+            assert!(matches!(
+                service.new_deposit_address(Uuid::new_v4(), None).await,
+                Err(ApplicationError::Bitcoin(BitcoinError::Unsupported("disabled")))
+            ));
+        }
+
         mod when_an_unused_address_exists {
             use super::*;
 
@@ -223,13 +241,9 @@ mod tests {
                     .times(1)
                     .returning(move |wallet_id, _| Ok(Some(btc_address(wallet_id, "bc1qreused"))));
 
-                // wallet.new_address and btc_address.insert are intentionally not expected.
-                let service = service(
-                    store,
-                    MockBitcoinWallet::new(),
-                    MockEventUseCases::new(),
-                    MockSystemUseCases::new(),
-                );
+                let mut wallet = MockBitcoinWallet::new();
+                wallet.expect_ensure_deposits_supported().returning(|| Ok(()));
+                let service = service(store, wallet, MockEventUseCases::new(), MockSystemUseCases::new());
 
                 let address = service.new_deposit_address(wallet_id, None).await.unwrap();
 
@@ -258,6 +272,7 @@ mod tests {
                     .returning(|wallet_id, address, _| Ok(btc_address(wallet_id, address)));
 
                 let mut wallet = MockBitcoinWallet::new();
+                wallet.expect_ensure_deposits_supported().returning(|| Ok(()));
                 wallet
                     .expect_new_address()
                     .times(1)

@@ -8,6 +8,18 @@ release notes when a tag is published.
 
 ## [Unreleased]
 
+### Added
+
+- Try Wavelength v0.3.0 for whole-satoshi BOLT11 payments on signet and
+  testnet3. The experimental provider uses a separately managed waved wallet.
+  On-chain operations and LNURL receive remain unavailable with this provider
+  ([#384](https://github.com/bitcoin-numeraire/swissknife/issues/384)).
+
+### Changed
+
+- SwissKnife retains payment fee limits across restarts and checks settlement
+  proofs and fees before applying a recovered payment to the wallet.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

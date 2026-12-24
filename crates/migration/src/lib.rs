@@ -34,6 +34,7 @@ mod m20260814_151430_promote_wallet_account_unique_constraint;
 mod m20260904_192903_local_jwt_credentials;
 mod m20260911_232008_add_webhook_delivery;
 mod m20260918_083447_webhook_delivery_diagnostics;
+mod m20261028_152505_payment_fee_authorization;
 mod m20261105_223341_widen_btc_output_indexes;
 mod m20261118_154958_add_lnurl_invoice_verification;
 
@@ -79,6 +80,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261118_154958_add_lnurl_invoice_verification::Migration),
             Box::new(m20260911_232008_add_webhook_delivery::Migration),
             Box::new(m20260918_083447_webhook_delivery_diagnostics::Migration),
+            Box::new(m20261028_152505_payment_fee_authorization::Migration),
         ]
     }
 }

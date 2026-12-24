@@ -180,7 +180,7 @@ impl LnClient for ClnGrpcClient {
         amount_msat: u64,
         description: String,
         label: String,
-        expiry: u32,
+        expiry: Option<u32>,
         options: LnInvoiceOptions,
     ) -> Result<Invoice, LightningError> {
         let mut client = self.client.clone();
@@ -188,7 +188,7 @@ impl LnClient for ClnGrpcClient {
         let response = client
             .invoice(InvoiceRequest {
                 description,
-                expiry: Some(expiry as u64),
+                expiry: expiry.map(u64::from),
                 label,
                 deschashonly: Some(options.description_hash_only),
                 preimage: options.preimage.map(|preimage| preimage.to_vec()),
