@@ -11,6 +11,11 @@ use crate::{
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait BitcoinWallet: Sync + Send {
+    /// Check before reusing a persisted address, even when derivation is unnecessary.
+    fn ensure_deposits_supported(&self) -> Result<(), BitcoinError> {
+        Ok(())
+    }
+
     async fn new_address(&self, address_type: BtcAddressType) -> Result<String, BitcoinError>;
     async fn prepare_transaction(
         &self,

@@ -68,6 +68,7 @@ sha2 = "0.11.3"
 rust_socketio = { version = "0.6.0", features = ["async"] }
 migration = { path = "crates/migration" }
 swissknife-types = { path = "crates/swissknife-types" }
+wavelength-client = { path = "crates/wavelength-client" }
 utoipa = { version = "6.0.0", features = ["axum_extras", "chrono", "uuid"] }
 utoipa-scalar = { version = "0.4.0", features = ["axum"] }
 native-tls = "0.2.18"
@@ -95,8 +96,10 @@ strip = true
 # plain `cargo test` runs only unit tests; the itest harness needs the regtest
 # docker stack (see tests/itest/). Run with `make test-integration`.
 itest = []
+public-itest = ["itest"]
 
 [dev-dependencies]
+tokio-stream = { version = "0.1", features = ["net"] }
 tempfile = "3"
 mockall = "0.15.0"
 dtor = "1.0"

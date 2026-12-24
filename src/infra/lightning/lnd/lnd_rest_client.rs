@@ -249,12 +249,12 @@ impl LnClient for LndRestClient {
         amount_msat: u64,
         description: String,
         _label: String,
-        expiry: u32,
+        expiry: Option<u32>,
         options: LnInvoiceOptions,
     ) -> Result<Invoice, LightningError> {
         let mut payload = InvoiceRequest {
             memo: description.clone(),
-            expiry: expiry as u64,
+            expiry: expiry.map(u64::from).unwrap_or_default(),
             value_msat: amount_msat,
             r_preimage: options.preimage.map(|preimage| STANDARD.encode(preimage)),
             ..Default::default()
