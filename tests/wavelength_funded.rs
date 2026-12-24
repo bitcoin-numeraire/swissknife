@@ -20,6 +20,9 @@ const PASSWORD: &[u8] = b"swissknife-funded-public-test";
 const FEE_CAP_SAT: u64 = 1_000;
 const RECEIVE_MSAT: u64 = 50_000_000;
 const SEND_MSAT: u64 = 21_123_000;
+// Funding needs a chain confirmation, the next scheduled batch, then
+// confirmation of its commitment. The two block intervals are independent.
+const BOARDING_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const SETTLEMENT_TIMEOUT: Duration = Duration::from_secs(600);
 
 struct WalletRpc {
@@ -279,8 +282,8 @@ async fn public_funded_receive_offline_and_outgoing_payment_replay_once_after_re
     // Verify receive allocation through the public operator before requesting
     // funding; a protocol mismatch must fail before a new user funds this run.
     app.stop();
-    eprintln!("FUNDING_NETWORK={network}\nFUNDING_ADDRESS={address}\nFund the payer with at least 100000 test sats; waiting for spendable VTXOs (20 minutes). State: {}", state.display());
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(1200);
+    eprintln!("FUNDING_NETWORK={network}\nFUNDING_ADDRESS={address}\nFund the payer with at least 100000 test sats; waiting for spendable VTXOs (60 minutes). State: {}", state.display());
+    let deadline = tokio::time::Instant::now() + BOARDING_TIMEOUT;
     let mut last_balance = None;
     loop {
         let result = payer.client.balance(Default::default()).await;
@@ -305,7 +308,12 @@ async fn public_funded_receive_offline_and_outgoing_payment_replay_once_after_re
         tokio::time::sleep(Duration::from_secs(5)).await;
     }
 
-    let external_payment = pay_once(&payer.client, &incoming.ln_invoice.as_ref().unwrap().bolt11).await;
+    let invoice = incoming.ln_invoice.as_ref().expect("Lightning invoice");
+    assert!(
+        invoice.expires_at > chrono::Utc::now(),
+        "invoice expired while boarding, no send attempted. Resume with the same wallets for a fresh invoice"
+    );
+    let external_payment = pay_once(&payer.client, &invoice.bolt11).await;
     eprintln!("Funded incoming counterparty fee: {} sats", external_payment.fee_sat);
     app = app.restart(&unique("wave-funded-incoming-replay"), &env).await;
     wait_until(SETTLEMENT_TIMEOUT, "offline receive credited once", || async {

@@ -175,8 +175,10 @@ no funds and does not satisfy the funded default-cutover gate.
 
 `tests/itest/scripts/test-wavelength-funded.sh` starts two fresh public `waved`
 wallets and prints a signet boarding address. Fund it with at least 100,000 test
-sats using a public faucet or another test wallet. The runner waits up to twenty
-minutes for spendable VTXOs, then receives into SwissKnife while it is offline,
+sats using a public faucet or another test wallet. The runner waits up to an hour
+for deposit confirmation, scheduled boarding and commitment confirmation.
+If the invoice has expired by then, resume the same wallets to allocate a fresh
+invoice before any payment attempt. The runner receives while SwissKnife is offline,
 sends back to the public counterparty with a hard fee limit, and restarts both
 daemons and SwissKnife to verify exact fees, durable proofs and single ledger
 credit/debit. It never imports or prints a seed, and rejects mainnet.

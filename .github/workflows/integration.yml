@@ -201,7 +201,7 @@ jobs:
   wavelength-funded:
     if: github.event_name == 'workflow_dispatch' && inputs.wavelength_funded
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 125
     strategy:
       fail-fast: false
       matrix:
