@@ -97,6 +97,7 @@ strip = true
 # docker stack (see tests/itest/). Run with `make test-integration`.
 itest = []
 public-itest = ["itest"]
+funded-itest = ["itest"]
 
 [dev-dependencies]
 tokio-stream = { version = "0.1", features = ["net"] }
